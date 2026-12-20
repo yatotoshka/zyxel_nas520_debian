@@ -21,7 +21,13 @@ SD card as root filesystem.
 > **[Releases](https://github.com/yatotoshka/zyxel_nas520_debian/releases/tag/kernel-6.12.118)**
 > — see **[RELEASE_6.12.md](RELEASE_6.12.md)**. It keeps the Debian 11 base
 > and can be upgraded to Debian 12/13 right after first boot using the same
-> **[UPGRADE_GUIDE.md](UPGRADE_GUIDE.md)**.
+> **[UPGRADE_GUIDE.md](UPGRADE_GUIDE.md)**. ⚠️ First boot of the cleaned 6.12
+> image is verified on hardware; the full bookworm → trixie upgrade on that
+> image is **not fully tested** (partially tested; the upgrade path itself was
+> verified on the original bullseye + 6.6 image).
+>
+> Disassembly and UART access: **[INSTALL_GUIDE.md §13](INSTALL_GUIDE.md#13-разборка-корпуса-и-доступ-к-uart)**
+> (photos in **[images/](images/)**).
 
 ---
 
@@ -40,7 +46,8 @@ Everything below was tested on a real NAS520:
 | Both watchdogs, fan and temperature | ✅ checked |
 | Upgrade bullseye → bookworm → trixie in place | ✅ done (19.11.2026) |
 | Cockpit 337 + 45Drives 4.6.4 / 0.5.14 / 0.1.14 on trixie | ✅ done |
-| Cleaned image with kernel 6.12.118 (#9), ready to upgrade to 12/13 | ✅ done (21.12.2026) |
+| Cleaned image with kernel 6.12.118 (#9) | ✅ first boot verified (21.12.2026) |
+| Full 12/13 upgrade on the cleaned 6.12 image | ⚠️ not fully tested (partial) |
 
 `uloader`, `barebox`, `config`, `kernel1`, `rootfs1`, `rootfs2` and `reserved`
 are **not** modified. Only `kernel2` and the `env` partition differ from stock.
@@ -108,7 +115,10 @@ console=ttyS0,115200n8 init=/etc/preinit  ip=dhcp root=/dev/sda \
 ## Upgrading an installed system
 
 Already running the image and want Debian 12 or 13 with the same kernel in
-NAND? Use **[UPGRADE_GUIDE.md](UPGRADE_GUIDE.md)**. Short version:
+NAND? Use **[UPGRADE_GUIDE.md](UPGRADE_GUIDE.md)**. The full upgrade path was
+verified on the original bullseye image with kernel 6.6 (19.11.2026); on the
+cleaned 6.12 image it is only **partially tested** (first boot verified, full
+upgrade cycle not yet run). Short version:
 
 ```bash
 # on the NAS, as root
@@ -168,6 +178,7 @@ fixes in `/var/lib/nas520-postinstall/applied.log`, and reverts by restoring
 | File | Purpose |
 |------|---------|
 | `README.md` | this file |
+| `images/` | photos for INSTALL_GUIDE §13 (disassembly / UART access) |
 | `INSTALL_GUIDE.md` | complete Russian guide: dumps, flashing, env, rollback |
 | `UPGRADE_GUIDE.md` | Russian guide: bullseye → bookworm → trixie, in place |
 | `RELEASE_6.12.md` | cleaned image with kernel 6.12.118 (#9): download, checksums, upgrade path |

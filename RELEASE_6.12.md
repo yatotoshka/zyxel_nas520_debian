@@ -6,6 +6,14 @@
 свежего Debian (bookworm → trixie) по [UPGRADE_GUIDE.md](UPGRADE_GUIDE.md),
 не перепрошивая ядро.
 
+> ⚠️ **Статус тестирования:** первая загрузка очищенного образа проверена на
+> железе (2 CPU, 0 stall, сервисы, `admin/lol`, SSH host keys, machine-id,
+> LED/буззер, watchdog). Полный апгрейд **bookworm → trixie на этом образе с
+> ядром 6.12 не проверялся** — путь обновления проверен на оригинальном
+> bullseye с ядром 6.6; считайте обновление на 6.12-образе **частично
+> протестированным**. Разборка корпуса и доступ к UART:
+> [INSTALL_GUIDE.md §13](INSTALL_GUIDE.md#13-разборка-корпуса-и-доступ-к-uart).
+
 ## Ассеты релиза
 
 [Releases: `kernel-6.12.118`](https://github.com/yatotoshka/zyxel_nas520_debian/releases/tag/kernel-6.12.118)
@@ -67,7 +75,10 @@ firmware PFE — вместе с ним нужно прошить **`uImage-6.12
 
 После первой успешной загрузки userspace можно обновить до свежего Debian
 (bookworm → trixie), ядро 6.12 в NAND при этом не меняется — см.
-[UPGRADE_GUIDE.md](UPGRADE_GUIDE.md) и скрипты в `tools/`:
+[UPGRADE_GUIDE.md](UPGRADE_GUIDE.md) и скрипты в `tools/`.
+⚠️ На очищенном 6.12-образе полный цикл обновления **не прогонялся** —
+считайте этот шаг **частично протестированным** (проверен на оригинальном
+bullseye с ядром 6.6):
 
 ```sh
 sudo sh /tmp/bullseye-cleanup.sh
