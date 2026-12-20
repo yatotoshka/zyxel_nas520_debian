@@ -106,3 +106,38 @@ sudo sh /tmp/post-upgrade-check.sh
 sha256sum -c SHA256SUMS
 md5sum -c MD5SUMS
 ```
+
+---
+
+## English summary
+
+Cleaned microSD image for Zyxel NAS520 (Comcerto C2000): Debian 11 (bullseye)
+base + Linux **6.12.118 (#9)** in NAND (`kernel2`). The image is sanitized:
+logs/journal, shell histories, `/root/.ssh`, SSH host keys, old machine-id,
+OMV/Samba/Salt personal data (HDD UUIDs/serials, shares), DHCP/NM leases,
+old keys and apt cache removed. New SSH host keys are generated on first boot
+(`/etc/preinit`), machine-id is empty and created by systemd, the `admin`
+password hash was regenerated for the documented default `lol`.
+
+- Release assets: `nas520_6.12.img.zst`, `uImage-6.12.118-nas520-xz`,
+  `SHA256SUMS`, `MD5SUMS`.
+- `nas520_6.12.img.zst`: 599 153 030 B; md5 `bc9ec0cb2ab516fd60d704935f4385f0`;
+  sha256 `39d2fd9e5822127f95343b27cef182acf70ea058de0e797094da3c1f86959070`;
+  raw image (62 534 975 488 B) sha256
+  `a5037c3bb7d3d367f82527ad26e84fd87f829d0c449ef8bfd7afc0b3238c1773`.
+- `uImage-6.12.118-nas520-xz`: 2 801 005 B; md5 `70ee9526f881b383db06ada1847d5268`;
+  sha256 `f65f14fa52d5992852675a9f3e65f45153ee4ac30e0a0d9b423aeef6efaf0efb`.
+- Install: back up flash (`INSTALL_GUIDE.md §4`), write the SD image
+  (`zstd -dc nas520_6.12.img.zst | sudo dd of=/dev/sdX bs=4M status=progress conv=fsync`),
+  flash `uImage-6.12.118-nas520-xz` to `kernel2` (`INSTALL_GUIDE.md §8`),
+  set barebox env `rootfs_loc=sata`, `rootfs_type=ext4`, `root=/dev/sda ... rootwait`
+  (`INSTALL_GUIDE.md §9`). Login: `admin` / `lol`.
+- Disassembly and UART access: [DISASSEMBLY.md](DISASSEMBLY.md) /
+  [INSTALL_GUIDE.md §13](INSTALL_GUIDE.md#13-разборка-корпуса-и-доступ-к-uart)
+  (photos in `images/`).
+- Upgrade to fresh Debian (bookworm → trixie) after first boot:
+  [UPGRADE_GUIDE.md](UPGRADE_GUIDE.md) and `tools/`.
+  ⚠️ **Testing status:** first boot of the cleaned 6.12 image is verified on
+  hardware; the full bookworm → trixie upgrade on this 6.12 image is **only
+  partially tested** (the upgrade path was verified on the original bullseye
+  image with kernel 6.6).

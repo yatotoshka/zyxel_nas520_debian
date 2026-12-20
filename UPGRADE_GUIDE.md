@@ -21,6 +21,11 @@ trixie, с перезагрузкой и проверкой после кажд�
 > периферия; полный цикл обновления на нём **не прогонялся** — считайте
 > обновление на 6.12-образе **частично протестированным**. Скрипты те же,
 > но результат на 6.12-образе не подтверждён.
+>
+> ⚠️ **Testing status (EN):** the full bullseye → bookworm → trixie upgrade
+> was verified on the original bullseye image with kernel 6.6; on the cleaned
+> 6.12 image it is **only partially tested** (first boot verified, full upgrade
+> cycle not run yet).
 
 ---
 

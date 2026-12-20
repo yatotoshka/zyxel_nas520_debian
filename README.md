@@ -27,7 +27,7 @@ SD card as root filesystem.
 > verified on the original bullseye + 6.6 image).
 >
 > Disassembly and UART access: **[INSTALL_GUIDE.md §13](INSTALL_GUIDE.md#13-разборка-корпуса-и-доступ-к-uart)**
-> (photos in **[images/](images/)**).
+> / **[DISASSEMBLY.md](DISASSEMBLY.md)** (EN/RU; photos in **[images/](images/)**).
 
 ---
 
@@ -178,7 +178,8 @@ fixes in `/var/lib/nas520-postinstall/applied.log`, and reverts by restoring
 | File | Purpose |
 |------|---------|
 | `README.md` | this file |
-| `images/` | photos for INSTALL_GUIDE §13 (disassembly / UART access) |
+| `DISASSEMBLY.md` | disassembly & UART access guide (English + Russian) |
+| `images/` | photos for DISASSEMBLY.md / INSTALL_GUIDE §13 |
 | `INSTALL_GUIDE.md` | complete Russian guide: dumps, flashing, env, rollback |
 | `UPGRADE_GUIDE.md` | Russian guide: bullseye → bookworm → trixie, in place |
 | `RELEASE_6.12.md` | cleaned image with kernel 6.12.118 (#9): download, checksums, upgrade path |
