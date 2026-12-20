@@ -15,6 +15,13 @@ SD card as root filesystem.
 > Upgrade of an installed system to Debian 12 and 13 is covered in
 > **[UPGRADE_GUIDE.md](UPGRADE_GUIDE.md)** (also Russian). The upgrade keeps
 > the NAND kernel untouched and changes only the userspace on the SD card.
+>
+> **New image (21.12.2026):** a cleaned image with Linux **6.12.118 (#9)**
+> (SMP/NO_HZ, LED/buzzer, safe watchdog) is published in
+> **[Releases](https://github.com/yatotoshka/zyxel_nas520_debian/releases/tag/kernel-6.12.118)**
+> — see **[RELEASE_6.12.md](RELEASE_6.12.md)**. It keeps the Debian 11 base
+> and can be upgraded to Debian 12/13 right after first boot using the same
+> **[UPGRADE_GUIDE.md](UPGRADE_GUIDE.md)**.
 
 ---
 
@@ -33,6 +40,7 @@ Everything below was tested on a real NAS520:
 | Both watchdogs, fan and temperature | ✅ checked |
 | Upgrade bullseye → bookworm → trixie in place | ✅ done (19.11.2026) |
 | Cockpit 337 + 45Drives 4.6.4 / 0.5.14 / 0.1.14 on trixie | ✅ done |
+| Cleaned image with kernel 6.12.118 (#9), ready to upgrade to 12/13 | ✅ done (21.12.2026) |
 
 `uloader`, `barebox`, `config`, `kernel1`, `rootfs1`, `rootfs2` and `reserved`
 are **not** modified. Only `kernel2` and the `env` partition differ from stock.
@@ -64,9 +72,13 @@ The image is **ext4 on the whole card**, with no partition table — that is why
    SPI with `dd`, NAND with `nanddump --bb=dumpbad`. Keep the dumps off the NAS.
 2. **Write the image to the microSD** (`dd`/BalenaEtcher/Rufus) and grow the
    filesystem: `e2fsck -f /dev/sdX && resize2fs /dev/sdX`.
+   For the 6.12 release: `zstd -dc nas520_6.12.img.zst | sudo dd of=/dev/sdX bs=4M status=progress conv=fsync`
+   (its ext4 already spans 58.2 GiB; `resize2fs` only if the card is larger).
 3. **Flash the kernel to NAND** — either from barebox
    (`update -t kernel2 -d nand -m tftp -f uImage -c`) or from Linux
    (`flash_erase /dev/mtd6 0 0 && nandwrite -a -p /dev/mtd6 uImage`).
+   For the 6.12 release use `uImage-6.12.118-nas520-xz` from Releases
+   (rename to `uImage` or pass `-f uImage-6.12.118-nas520-xz`).
 4. **Test once by hand** in barebox, before touching the saved settings:
 
    ```text
@@ -158,6 +170,8 @@ fixes in `/var/lib/nas520-postinstall/applied.log`, and reverts by restoring
 | `README.md` | this file |
 | `INSTALL_GUIDE.md` | complete Russian guide: dumps, flashing, env, rollback |
 | `UPGRADE_GUIDE.md` | Russian guide: bullseye → bookworm → trixie, in place |
+| `RELEASE_6.12.md` | cleaned image with kernel 6.12.118 (#9): download, checksums, upgrade path |
+| `SHA256SUMS`, `MD5SUMS` | checksums of the 6.12 release assets |
 | `tools/bullseye-cleanup.sh` | removes OMV/PHP/Salt/nginx and the 3.2 kernel |
 | `tools/dist-upgrade.sh` | unattended release upgrade with logging |
 | `tools/post-upgrade-check.sh` | read-only health check after a release step |
@@ -177,7 +191,10 @@ fixes in `/var/lib/nas520-postinstall/applied.log`, and reverts by restoring
   the vendor 3.2 kernel only; kernel 6.6 boots without them (they just add
   noise to the command line).
 - Two independent watchdogs: the SoC WDT (15 s) and an external MCU watchdog
-  (~60 s) petted through `0x904700D0`. See INSTALL_GUIDE §9.4.
+  (~60 s) petted through `0x904700D0`. See INSTALL_GUIDE §9.4. In the 6.12
+  image `/usr/local/bin/nas_keep_alive.sh` only checks `/proc/mcu_wdt` and does
+  not write `0x904700D0` directly (that register shares `GPIO_OUT[63:32]` with
+  the LEDs).
 - Kernel panic does not reboot by itself (`PANIC_TIMEOUT=0`); the MCU watchdog
   power-cycles the board after ~60 s back into barebox. Over serial you can
   force a reboot with `BREAK` + `b` (SysRq).
@@ -191,7 +208,9 @@ The system image, its scripts and the original notes are the work of **Baxi**:
 <https://mega.nz/folder/zwIUiaAZ#dWQR1B-A20QjlfZXmADpuQ>
 
 This repository adds a verified installation procedure and small tooling for
-it. The image itself is not modified here.
+it. The original image is not modified here; the **6.12 image** in Releases is
+an additional cleaned, repackaged derivative with updated kernel drivers and
+board fixes, provided as-is.
 
 ## Licensing
 

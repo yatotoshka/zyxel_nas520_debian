@@ -223,10 +223,20 @@ sync
 
 > ⚠️ `of=/dev/sdX` — **вся карта**, не раздел. В образе нет таблицы разделов.
 
+Для образа с ядром 6.12 (`nas520_6.12.img.zst` из Releases, см.
+[RELEASE_6.12.md](RELEASE_6.12.md)) — сразу пишем сжатую копию:
+
+```sh
+zstd -dc nas520_6.12.img.zst | sudo dd of=/dev/sdX bs=4M status=progress conv=fsync
+sync
+```
+
+ФС в нём уже 58.2 ГиБ (ext4, без таблицы разделов, `root=/dev/sda`).
+
 ### 5.2 Расширить ФС на всю карту
 
-Образ занимает 2.7 ГБ; на 16-гигабайтной карте останется ~12 ГБ неиспользуемых,
-если этого не сделать:
+Образ занимает 2.7 ГБ (у образа 6.12 — уже 58.2 ГиБ); на 16-гигабайтной карте
+останется ~12 ГБ неиспользуемых, если этого не сделать:
 
 ```sh
 sudo e2fsck -f /dev/sdX
@@ -328,6 +338,10 @@ no data` — переподключить адаптер.
 ## 8. Прошивка ядра в NAND
 
 Пишем **только `kernel2`** (mtd6). `uloader`, `barebox` и слот 1 не трогаем.
+
+> Для образа с ядром **6.12.118 (#9)** используйте `uImage-6.12.118-nas520-xz`
+> из Releases (см. `RELEASE_6.12.md`, там же md5/sha256). Ожидаемый CRC32
+> `0x7c210d68` ниже относится к старому uImage 6.6.
 
 ### Вариант A — из barebox по TFTP (штатный)
 
@@ -1103,6 +1117,8 @@ $EDITOR env/config env/bin/boot
 | Файл | Назначение |
 |------|-----------|
 | `README.md` | краткое описание проекта (английский), быстрый старт, ссылки |
+| `RELEASE_6.12.md` | образ с ядром 6.12.118 (#9): ссылки, суммы, путь обновления |
+| `SHA256SUMS`, `MD5SUMS` | контрольные суммы ассетов релиза 6.12 |
 | `INSTALL_GUIDE.md` | это руководство |
 | `tools/envfs.py` | разбор/сборка envfs (приложение D) |
 | `tools/postinstall.sh` | необязательные правки после установки (§10.1) |
@@ -1113,5 +1129,6 @@ $EDITOR env/config env/bin/boot
 ## Источники
 
 - Образы автора: <https://mega.nz/folder/zwIUiaAZ#dWQR1B-A20QjlfZXmADpuQ>
+- Релиз с ядром 6.12.118 (#9) и очищенным образом: <https://github.com/yatotoshka/zyxel_nas520_debian/releases/tag/kernel-6.12.118>
 - barebox: <https://www.barebox.org/doc/latest/>
 - mtd-utils (`nanddump`, `nandwrite`, `flash_erase`): пакет `mtd-utils`
