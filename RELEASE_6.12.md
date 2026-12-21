@@ -3,7 +3,7 @@
 Cleaned microSD image for Zyxel NAS520 (Comcerto C2000) based on the original
 Debian 11 (bullseye) image, with Linux **6.12.118 (#9)** in NAND (`kernel2`) and
 board fixes. After the first boot you can immediately upgrade the userspace to
-fresh Debian (bookworm → trixie) following [UPGRADE_GUIDE.md](UPGRADE_GUIDE.md),
+fresh Debian (bookworm → trixie) following [UPGRADE_GUIDE.md](https://github.com/yatotoshka/zyxel_nas520_debian/blob/main/UPGRADE_GUIDE.md),
 without reflashing the kernel.
 
 > ⚠️ **Testing status:** first boot of the cleaned 6.12 image is verified on
@@ -12,7 +12,7 @@ without reflashing the kernel.
 > this 6.12 image has not been tested yet** — the upgrade path was verified on
 > the original bullseye image with kernel 6.6; treat the upgrade on the 6.12
 > image as **partially tested**. Disassembly and UART access:
-> [DISASSEMBLY.md](DISASSEMBLY.md) (photos in `images/`).
+> [DISASSEMBLY.md](https://github.com/yatotoshka/zyxel_nas520_debian/blob/main/DISASSEMBLY.md) (photos in [`images/`](https://github.com/yatotoshka/zyxel_nas520_debian/tree/main/images)).
 
 ## Release assets
 
@@ -54,17 +54,17 @@ to `kernel2` (see below), otherwise the old 6.6 uImage will not match its module
 
 ## Installation
 
-1. Back up the flash — [INSTALL_GUIDE.md §4](INSTALL_GUIDE.md#4-обязательно-резервная-копия-флеша).
+1. Back up the flash — [INSTALL_GUIDE.md §4](https://github.com/yatotoshka/zyxel_nas520_debian/blob/main/INSTALL_GUIDE.md#4-обязательно-резервная-копия-флеша).
 2. Write the SD image to a card **≥ 58.2 GiB**:
    ```sh
    zstd -dc nas520_6.12.img.zst | sudo dd of=/dev/sdX bs=4M status=progress conv=fsync
    sudo e2fsck -f /dev/sdX
    # resize2fs /dev/sdX — only if the card is larger than 58.2 GiB
    ```
-3. Flash the kernel to NAND **`kernel2` (mtd6)** per [INSTALL_GUIDE.md §8](INSTALL_GUIDE.md):
+3. Flash the kernel to NAND **`kernel2` (mtd6)** per [INSTALL_GUIDE.md §8](https://github.com/yatotoshka/zyxel_nas520_debian/blob/main/INSTALL_GUIDE.md#8-прошивка-ядра-в-nand):
    the `uImage-6.12.118-nas520-xz` asset (from barebox via TFTP or from Linux
    `flash_erase` + `nandwrite`).
-4. Configure the barebox env per [INSTALL_GUIDE.md §9](INSTALL_GUIDE.md):
+4. Configure the barebox env per [INSTALL_GUIDE.md §9](https://github.com/yatotoshka/zyxel_nas520_debian/blob/main/INSTALL_GUIDE.md#9-загрузка-debian):
    `rootfs_loc=sata`, `rootfs_type=ext4`, in `/env/bin/boot` change
    `root=/dev/sda2` to `root=/dev/sda ... rootwait`, then `saveenv; reset`.
    If the env was already fixed before — skip this step.
@@ -75,7 +75,7 @@ to `kernel2` (see below), otherwise the old 6.6 uImage will not match its module
 
 After the first successful boot you can upgrade the userspace to fresh Debian
 (bookworm → trixie) while the 6.12 kernel in NAND stays untouched — see
-[UPGRADE_GUIDE.md](UPGRADE_GUIDE.md) and the scripts in `tools/`.
+[UPGRADE_GUIDE.md](https://github.com/yatotoshka/zyxel_nas520_debian/blob/main/UPGRADE_GUIDE.md) and the scripts in [`tools/`](https://github.com/yatotoshka/zyxel_nas520_debian/tree/main/tools).
 ⚠️ The full upgrade cycle on this cleaned 6.12 image has **not been run yet** —
 treat it as **partially tested** (verified on the original bullseye with 6.6):
 
