@@ -10,7 +10,15 @@ rm -f /etc/systemd/system/folder2ram.service /sbin/folder2ram
 rm -rf /etc/folder2ram
 
 echo "== monit and cron-apt"
-DEBIAN_FRONTEND=noninteractive apt-get -y purge monit cron-apt
+INSTALLED=""
+for p in monit cron-apt; do
+  if dpkg-query -W -f='${Status}\n' "$p" 2>/dev/null | grep -q 'install ok installed'; then
+    INSTALLED="$INSTALLED $p"
+  fi
+done
+if [ -n "$INSTALLED" ]; then
+  DEBIAN_FRONTEND=noninteractive apt-get -y purge $INSTALLED
+fi
 rm -rf /etc/monit
 
 echo "== OMV files"

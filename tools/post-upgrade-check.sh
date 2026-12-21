@@ -39,7 +39,7 @@ echo "== apt"
 apt-get check 2>&1 | tail -2
 echo "== bsp/kernel packages"
 dpkg-query -W -f='${Package} ${Version}\n' 2>/dev/null \
-  | grep -E 'linux-bsp-nas5xx|linux-image-6\.6|debian-archive-keyring' || true
+  | grep -E 'linux-bsp-nas5xx|linux-image-6\.(6|12)|debian-archive-keyring' || true
 echo "== ssh access rules"
 grep -E '^AllowGroups' /etc/ssh/sshd_config || echo "AllowGroups: (default)"
 echo CHECK_DONE

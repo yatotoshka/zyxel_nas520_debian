@@ -26,21 +26,20 @@ SD card as root filesystem.
 > image is **not fully tested** (partially tested; the upgrade path itself was
 > verified on the original bullseye + 6.6 image).
 >
-> Disassembly and UART access: **[INSTALL_GUIDE.md §13](INSTALL_GUIDE.md#13-разборка-корпуса-и-доступ-к-uart)**
-> / **[DISASSEMBLY.md](DISASSEMBLY.md)** (EN/RU; photos in **[images/](images/)**).
+> Disassembly and UART access: **[DISASSEMBLY.md](DISASSEMBLY.md)**
+> (English; photos in **[images/](images/)**; see also `INSTALL_GUIDE.md §13`).
 
 ---
 
 ## Status
 
-Everything below was tested on a real NAS520:
+Status (tested on a real NAS520 unless marked ⚠️):
 
 | Item | State |
 |------|-------|
 | Full SPI NOR + NAND dump, md5 verified | ✅ done |
 | Kernel flashed to `kernel2` (mtd6), read back and compared | ✅ done |
 | Debian boots from microSD (`root=/dev/sda`) | ✅ done |
-| Partition-less ext4 grown to the whole card (2.6 → 14.8 GiB) | ✅ done |
 | barebox env edited (`rootfs_loc=sata`, `root=/dev/sda`, `rootwait`) | ✅ done |
 | Unattended boot after `reset` | ✅ done |
 | Both watchdogs, fan and temperature | ✅ checked |
@@ -156,8 +155,9 @@ From the upstream project:
 - **CPU-friendly backups** — raw dumps with `conv=sparse`.
 - **Stability** — read-write enforcement after disk timeouts, action logging.
 
-Optional post-install cleanup (not required to boot, works on systems that are
-already installed — no re-flash):
+Optional post-install cleanup **for the original image** (not required to boot;
+no re-flash). On the cleaned 6.12 image these fixes are already applied, so this
+script is not needed there:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/yatotoshka/zyxel_nas520_debian/main/tools/postinstall.sh -o /tmp/postinstall.sh
@@ -178,18 +178,18 @@ fixes in `/var/lib/nas520-postinstall/applied.log`, and reverts by restoring
 | File | Purpose |
 |------|---------|
 | `README.md` | this file |
-| `DISASSEMBLY.md` | disassembly & UART access guide (English + Russian) |
+| `DISASSEMBLY.md` | disassembly & UART access guide (English) |
 | `images/` | photos for DISASSEMBLY.md / INSTALL_GUIDE §13 |
 | `INSTALL_GUIDE.md` | complete Russian guide: dumps, flashing, env, rollback |
 | `UPGRADE_GUIDE.md` | Russian guide: bullseye → bookworm → trixie, in place |
 | `RELEASE_6.12.md` | cleaned image with kernel 6.12.118 (#9): download, checksums, upgrade path |
 | `SHA256SUMS`, `MD5SUMS` | checksums of the 6.12 release assets |
-| `tools/bullseye-cleanup.sh` | removes OMV/PHP/Salt/nginx and the 3.2 kernel |
-| `tools/dist-upgrade.sh` | unattended release upgrade with logging |
-| `tools/post-upgrade-check.sh` | read-only health check after a release step |
-| `tools/omv-cleanup.sh` | removes OMV leftovers (`monit`, `folder2ram`, cron) |
-| `tools/postinstall.sh` | optional post-install tweaks, idempotent |
-| `tools/envfs.py` | optional extract/build of the barebox `env` image |
+| `tools/bullseye-cleanup.sh` | upgrade helper: removes OMV/PHP/Salt/nginx and the 3.2 kernel (Debian 11 → 12/13; tested on original 6.6 image, not on 6.12 image) |
+| `tools/dist-upgrade.sh` | upgrade helper: unattended release upgrade with logging (same testing status) |
+| `tools/post-upgrade-check.sh` | upgrade helper: read-only health check after a release step |
+| `tools/omv-cleanup.sh` | upgrade helper: removes OMV leftovers (`monit`, `folder2ram`, cron) |
+| `tools/postinstall.sh` | legacy fix for the original bullseye image; a no-op / not needed on the cleaned 6.12 image |
+| `tools/envfs.py` | niche but useful for advanced users: extract/build the barebox `env` image (backup/restore/env editing) |
 | `.gitignore` | images and dumps are not committed |
 
 ---

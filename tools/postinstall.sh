@@ -1,5 +1,7 @@
 #!/bin/sh
-# NAS520 post-install fixes for the Debian 11 image.
+# NAS520 post-install fixes for the ORIGINAL Debian 11 (bullseye) image.
+# The cleaned kernel 6.12 image already includes both fixes; running this there
+# is a harmless no-op.
 #
 # Version: 1.1.0
 #
