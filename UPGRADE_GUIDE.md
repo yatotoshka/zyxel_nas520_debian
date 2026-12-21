@@ -11,21 +11,15 @@ Debian 11 (bullseye) до Debian 13 (trixie) **без переустановки
 Всё ниже проверено на реальном NAS520 19.11.2026: bullseye → bookworm →
 trixie, с перезагрузкой и проверкой после каждого шага.
 
-> Для образа с ядром **6.12.118 (#9)** (Releases, см. `RELEASE_6.12.md`)
-> путь обновления тот же: ядро 6.12 остаётся в NAND, меняется только
-> userspace на SD. После установки образа можно сразу запускать шаги ниже.
+> For the image with kernel **6.12.118 (#9)** (Releases, see `RELEASE_6.12.md`)
+> the upgrade path is the same: kernel 6.12 stays in NAND, only the SD userspace
+> changes. After installing the image you can run the steps below immediately.
 >
-> ⚠️ **Статус тестирования:** полный путь bullseye → bookworm → trixie
-> проверен 19.11.2026 на **оригинальном** образе с ядром 6.6.84+nas5xx.
-> На **очищенном образе с ядром 6.12** проверена первая загрузка, ядро и
-> периферия; полный цикл обновления на нём **не прогонялся** — считайте
-> обновление на 6.12-образе **частично протестированным**. Скрипты те же,
-> но результат на 6.12-образе не подтверждён.
->
-> ⚠️ **Testing status (EN):** the full bullseye → bookworm → trixie upgrade
-> was verified on the original bullseye image with kernel 6.6; on the cleaned
-> 6.12 image it is **only partially tested** (first boot verified, full upgrade
-> cycle not run yet).
+> ⚠️ **Testing status:** the full bullseye → bookworm → trixie upgrade was
+> verified on 19.11.2026 on the **original** bullseye image with kernel
+> 6.6.84+nas5xx. On the **cleaned image with kernel 6.12** only the first boot,
+> kernel and peripherals are verified; the full upgrade cycle has **not been
+> run on it** — treat the upgrade on the 6.12 image as **partially tested**.
 
 ---
 
@@ -438,14 +432,16 @@ sudo blkid /dev/sdX     # UUID должен совпасть с прежним
 
 ---
 
-## 10. Дальше
+## 10. Further
 
-Очищенный образ с ядром **6.12.118 (#9)** (SMP/NO_HZ, LED/буззер,
-безопасный watchdog, свежие SSH host keys при первом старте) и без личных
-данных опубликован в этом репозитории: см. **[RELEASE_6.12.md](RELEASE_6.12.md)**
-и [Releases (тег `kernel-6.12.118`)](https://github.com/yatotoshka/zyxel_nas520_debian/releases/tag/kernel-6.12.118).
-Его можно взять как готовую базу (Debian 11 + ядро 6.12) и сразу обновить
-userspace до свежего Debian (bookworm → trixie) по этому руководству.
+A cleaned image with kernel **6.12.118 (#9)** (SMP/NO_HZ, LED/buzzer, safe
+watchdog, fresh SSH host keys on first boot) without personal data is published
+in this repository: see **[RELEASE_6.12.md](RELEASE_6.12.md)** and
+[Releases (tag `kernel-6.12.118`)](https://github.com/yatotoshka/zyxel_nas520_debian/releases/tag/kernel-6.12.118).
+You can use it as a ready Debian 11 + kernel 6.12 base and upgrade the userspace
+to fresh Debian (bookworm → trixie) right after first boot. The full upgrade
+cycle on this cleaned 6.12 image is only partially tested (see the warning
+above).
 
 Скрипты, использованные здесь:
 
