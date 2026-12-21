@@ -52,6 +52,30 @@ are **not** modified. Only `kernel2` and the `env` partition differ from stock.
 
 ---
 
+## Comparison
+
+Four ways to run a Zyxel NAS520 (as of 21.12.2026):
+
+| | Original Zyxel firmware | Debian 11 bullseye (cleaned 6.12 image) | Updated Debian (bullseye → trixie) | ZyxelUntrash (UntrashOS 1.2.2) |
+|---|---|---|---|---|
+| Base system | Vendor Linux **3.2.54** + BusyBox (slot 2 firmware `V5.21(AASZ.5)C0` on our unit) | **Debian 11 (bullseye)** userspace, sanitized | **Debian 13 (trixie)** userspace (via bookworm) | **Debian 13** userspace |
+| Kernel / boot | Linux **3.2.54**, NAND `kernel2` | **Linux 6.12.118 (#9)** in NAND `kernel2` ([RELEASE_6.12.md](RELEASE_6.12.md)) | **Linux 6.12.118 (#9)** in NAND `kernel2`; the upgrade changes only the SD userspace ([UPGRADE_GUIDE.md](UPGRADE_GUIDE.md)) | **Linux 6.6 LTS**; loader in `kernel2` kexecs a signed A/B system image |
+| Root filesystem | NAND `rootfs2` (UBI) | **ext4 on the whole microSD** via USB3 (`/dev/sda`, no partitions) | Same ext4 microSD (`/dev/sda`) | `/.untrash` on an existing Zyxel volume (ways B/C) or its own btrfs data area (way A); erofs + dm-verity system image |
+| Management UI | Zyxel vendor web UI | OpenMediaVault + Cockpit (`:9090`) kept in the cleaned image | Cockpit 337 + 45Drives 4.6.4 / 0.5.14 / 0.1.14 after OMV cleanup | Untrash Desk (browser desktop) |
+| Updates / support | Legacy/unsupported; not maintained here | Debian `apt`; upgrade path in `UPGRADE_GUIDE.md` | Debian 13 `apt` | Self-update from signed GitHub releases; A/B fallback |
+| Notable extras | Original vendor features (legacy) | Cockpit-based UI, RAID self-healing, CPU-friendly sparse backups, clean image (`admin` / `lol`) | Modern Debian packages, Samba/SSH/Cockpit, OMV removed | Full Zyxel feature replacement: SMB/FTP/NFS/WebDAV/DLNA/iSCSI/Time Machine, ad filter, UntrashMesh, office/media/cloud apps, smart home, USB key |
+| Footprint (measured) | — | 751 packages, 1.9 GiB on SD (measured on the original bullseye + 6.6 image) | 810 packages, 2.3 GiB on SD (measured on the original bullseye + 6.6 image) | USB stick image ≈270 MB download (upstream) |
+| Status on our NAS520 | ❌ legacy/unsupported, not usable as a working NAS | ✅ first boot verified (21.12.2026); full upgrade ⚠️ **partially tested** | ✅ full upgrade verified on original bullseye + 6.6 (19.11.2026); ⚠️ **partially tested** on the cleaned 6.12 image | ⚠️ upstream targets the 4-bay **NAS542** (installer/hardware reference); **not verified on NAS520** here |
+
+[UntrashOS](https://github.com/P4R4D16M4/ZyxelUntrash) is a separate GPL-3.0
+project (release 1.2.2); its data above comes from the upstream README and user
+guide. It installs from a USB stick under the stock firmware and can restore the
+stock firmware from the backup it takes. We have **not** tested it on the
+NAS520; the upstream installer and hardware reference are written for the
+NAS542.
+
+---
+
 ## Hardware facts
 
 | | |
