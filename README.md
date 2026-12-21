@@ -74,6 +74,14 @@ stock firmware from the backup it takes. We have **not** tested it on the
 NAS520; the upstream installer and hardware reference are written for the
 NAS542.
 
+> **Experimental f2fs variant:** an experimental build of the cleaned 6.12
+> image with an **f2fs** root filesystem instead of ext4 is published as the
+> pre-release
+> [`kernel-6.12.118-f2fs`](https://github.com/yatotoshka/zyxel_nas520_debian/releases/tag/kernel-6.12.118-f2fs)
+> — see **[F2FS_EXPERIMENTAL.md](F2FS_EXPERIMENTAL.md)**. It is
+> **experimental / not boot-tested on hardware** and does not replace the
+> stable ext4 release above.
+
 ---
 
 ## Hardware facts
@@ -210,6 +218,7 @@ fixes in `/var/lib/nas520-postinstall/applied.log`, and reverts by restoring
 | `INSTALL_GUIDE.md` | complete installation guide (English): flashing, env, rollback |
 | `UPGRADE_GUIDE.md` | guide (English): bullseye → bookworm → trixie, in place |
 | `RELEASE_6.12.md` | cleaned image with kernel 6.12.118 (#9): download, checksums, upgrade path |
+| `F2FS_EXPERIMENTAL.md` | experimental f2fs-root variant of the 6.12 image (pre-release `kernel-6.12.118-f2fs`; not boot-tested on hardware) |
 | `STOCK_BACKUP.md` | legacy/optional: dumping the original Zyxel flash (English; stock firmware legacy/unsupported) |
 | `SHA256SUMS`, `MD5SUMS` | checksums of the 6.12 release assets |
 | `tools/bullseye-cleanup.sh` | upgrade helper: removes OMV/PHP/Salt/nginx and the 3.2 kernel (Debian 11 → 12/13; tested on original 6.6 image, not on 6.12 image) |

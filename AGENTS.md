@@ -29,6 +29,11 @@
   `mtd2`/`mtd6` dump (`mtd6_kernel2.bin`, `mtd2_env.bin`).
 - Do not put secrets into git or logs. Qodo API keys and similar credentials
   stay in files with mode `600` outside the repository.
+- The experimental f2fs image (`nas520_6.12-f2fs.img.zst`, pre-release
+  `kernel-6.12.118-f2fs`, documented in `F2FS_EXPERIMENTAL.md`) does **not**
+  replace the stable ext4 release `kernel-6.12.118`. Keep it explicitly marked
+  as experimental / **not boot-tested on hardware**, and never modify the
+  stable release, its assets or its checksum files for it.
 
 ## Repository map
 
@@ -40,6 +45,9 @@
 - `STOCK_BACKUP.md` — legacy/optional: dumping the original SPI/NAND flash.
 - `RELEASE_6.12.md` — cleaned image release notes, checksums, install and
   upgrade path (English).
+- `F2FS_EXPERIMENTAL.md` — experimental f2fs-root variant of the cleaned 6.12
+  image (pre-release `kernel-6.12.118-f2fs`); experimental, not boot-tested on
+  hardware.
 - `tools/`:
   - `bullseye-cleanup.sh`, `dist-upgrade.sh`, `post-upgrade-check.sh`,
     `omv-cleanup.sh` — upgrade helpers (tested on original bullseye + 6.6,
