@@ -32,8 +32,12 @@
 - The experimental f2fs image (`nas520_6.12-f2fs.img.zst`, pre-release
   `kernel-6.12.118-f2fs`, documented in `F2FS_EXPERIMENTAL.md`) does **not**
   replace the stable ext4 release `kernel-6.12.118`. Keep it explicitly marked
-  as experimental / **not boot-tested on hardware**, and never modify the
-  stable release, its assets or its checksum files for it.
+  as **experimental, a separate pre-release**: it is boot-tested on NAS520
+  hardware (manual UART boot + persistent barebox env, 21.12.2026) and ships
+  as a compact 4 GiB image expanded by `resize.f2fs`, but the upgrade path on
+  f2fs is still untested. Keep the documented hardware test status accurate
+  (never claim more than was verified), and never modify the stable release,
+  its assets or its checksum files for it.
 
 ## Repository map
 
@@ -46,8 +50,8 @@
 - `RELEASE_6.12.md` — cleaned image release notes, checksums, install and
   upgrade path (English).
 - `F2FS_EXPERIMENTAL.md` — experimental f2fs-root variant of the cleaned 6.12
-  image (pre-release `kernel-6.12.118-f2fs`); experimental, not boot-tested on
-  hardware.
+  image (pre-release `kernel-6.12.118-f2fs`); experimental, boot-tested on
+  NAS520 hardware (manual + persistent env), upgrade on f2fs untested.
 - `tools/`:
   - `bullseye-cleanup.sh`, `dist-upgrade.sh`, `post-upgrade-check.sh`,
     `omv-cleanup.sh` — upgrade helpers (tested on original bullseye + 6.6,
