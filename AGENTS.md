@@ -3,9 +3,8 @@
 ## Scope and rules
 
 - This is the public repository `yatotoshka/zyxel_nas520_debian`.
-  New documentation and comments must be written in **English**; keep the
-  existing Russian guides (`INSTALL_GUIDE.md`, `UPGRADE_GUIDE.md`) intact
-  unless a change is explicitly requested.
+  All documentation (including `INSTALL_GUIDE.md` and `UPGRADE_GUIDE.md`) and
+  comments must be written in **English**.
 - Never commit images, dumps, `*.zst`, `uImage`, or other large binaries to git
   (git hard limit 100 MB). Publish images and kernel assets as GitHub Release
   assets (limit 2 GiB) and update `SHA256SUMS` / `MD5SUMS` and
@@ -23,16 +22,22 @@
   Public image defaults: `admin` / `lol`, `sudo` without password.
 - Bootloader/NAND/SPI operations are destructive: warn explicitly and keep a
   rollback plan. Do not alter the upstream Baxi images; link to them instead.
+- Taking a flash dump is **optional/legacy** and lives in `STOCK_BACKUP.md`,
+  not in the main installation flow; the stock Zyxel Linux 3.2.54 firmware is
+  legacy/unsupported and not usable as a working NAS. The docs must still note
+  that the full stock rollback (§11) requires the user's own pre-install
+  `mtd2`/`mtd6` dump (`mtd6_kernel2.bin`, `mtd2_env.bin`).
 - Do not put secrets into git or logs. Qodo API keys and similar credentials
   stay in files with mode `600` outside the repository.
 
 ## Repository map
 
 - `README.md` — overview, status matrix, quick start.
-- `INSTALL_GUIDE.md` — full Russian guide (flashing, NAND, env, rollback);
-  §13 links to `DISASSEMBLY.md`.
-- `UPGRADE_GUIDE.md` — Russian guide: Debian 11 → 12 → 13 in place.
+- `INSTALL_GUIDE.md` — full installation guide (flashing, NAND, env,
+  rollback); §13 links to `DISASSEMBLY.md`.
+- `UPGRADE_GUIDE.md` — guide: Debian 11 → 12 → 13 in place.
 - `DISASSEMBLY.md` — English disassembly and UART access guide (`images/`).
+- `STOCK_BACKUP.md` — legacy/optional: dumping the original SPI/NAND flash.
 - `RELEASE_6.12.md` — cleaned image release notes, checksums, install and
   upgrade path (English).
 - `tools/`:

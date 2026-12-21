@@ -1,58 +1,59 @@
-# Zyxel NAS520 — установка Debian 11 (ядро в NAND, система на SD)
+# Zyxel NAS520 — installing Debian 11 (kernel in NAND, system on SD)
 
-> Проверенное на реальном устройстве руководство: что внутри, как снять резервную
-> копию, как прошить ядро и как заставить barebox грузить Debian.
+> A guide verified on real hardware: what is inside the device, how to flash
+> the kernel, and how to make barebox boot Debian.
 >
-> Подробная русская версия. Краткий `README.md` — английский, для внешней
-> аудитории; расхождения с исходными заметками автора образа перечислены в
-> приложении C.
+> This is the full, detailed version. The concise `README.md` serves the
+> external audience; deviations from the image author's original notes are
+> listed in Appendix C.
 
-**Устройство:** Zyxel NAS520 (Mindspeed C2000 / `fsl,ls1024a`, 2× Cortex-A9)
-**Загрузчик:** barebox 2011.06.0 + uloader 2011.06.0 (SPI NOR)
-**Схема:** Debian на MicroSD (USB3), ядро — uImage в NAND
-**Консоль:** USB-UART 3.3V, 115200 8N1
+**Device:** Zyxel NAS520 (Mindspeed C2000 / `fsl,ls1024a`, 2× Cortex-A9)
+**Bootloader:** barebox 2011.06.0 + uloader 2011.06.0 (SPI NOR)
+**Scheme:** Debian on MicroSD (USB3), kernel — uImage in NAND
+**Console:** USB-UART 3.3V, 115200 8N1
 
 ---
 
-## 0. Статус проверки
+## 0. Verification status
 
-Всё ниже проверено на реальном NAS520 (не «должно работать»):
+Everything below was verified on a real NAS520 (not "should work"):
 
-| Шаг | Статус |
+| Step | Status |
 |-----|--------|
-| Полный дамп SPI NOR + NAND снят и сверен по md5 | ✅ проверено |
-| Сеть в barebox (`eth0`, PHY4) | ✅ проверено |
-| `uImage` (ядро + встроенный DTB) распознаётся, CRC совпадает | ✅ проверено |
-| Прошивка ядра в `kernel2`, обратное чтение совпало по md5 | ✅ проверено |
-| Загрузка Debian с SD (`root=/dev/sda`) | ✅ проверено |
-| Расширение ФС на всю карту (2.6 → 14.8 ГиБ) | ✅ проверено |
-| Правка `/env/config` и `/env/bin/boot`, `saveenv` | ✅ проверено |
-| Автозагрузка Debian без ручных команд (после `reset`) | ✅ проверено, дважды |
-| `tools/envfs.py`: собранный образ принимается `loadenv` | ✅ проверено |
-| `tools/postinstall.sh` | ✅ проверено на живой системе |
-| Обновление bullseye → bookworm → trixie на месте | ✅ проверено (см. `UPGRADE_GUIDE.md`) |
-| Watchdog (оба), вентилятор, температура | ✅ проверено (§9.4) |
-| Резервное ядро в `kernel1` | ⛔ не делалось (см. приложение E) |
+| Full SPI NOR + NAND dump taken and verified by md5 (optional/archival) | ✅ verified, see [STOCK_BACKUP.md](STOCK_BACKUP.md) |
+| Network in barebox (`eth0`, PHY4) | ✅ verified |
+| `uImage` (kernel + embedded DTB) recognized, CRC matches | ✅ verified |
+| Kernel flashed to `kernel2`, read-back matched by md5 | ✅ verified |
+| Booting Debian from SD (`root=/dev/sda`) | ✅ verified |
+| FS expanded to the whole card (2.6 → 14.8 GiB) | ✅ verified |
+| Editing `/env/config` and `/env/bin/boot`, `saveenv` | ✅ verified |
+| Debian autostart without manual commands (after `reset`) | ✅ verified, twice |
+| `tools/envfs.py`: assembled image accepted by `loadenv` | ✅ verified |
+| `tools/postinstall.sh` | ✅ verified on a live system |
+| In-place upgrade bullseye → bookworm → trixie | ✅ verified (see `UPGRADE_GUIDE.md`) |
+| Watchdog (both), fan, temperature | ✅ verified (§9.4) |
+| Backup kernel in `kernel1` | ⛔ not done (see Appendix E) |
 
-Результат: ядро Debian лежит в NAND (`mtd6`), корень — SD-карта через USB3,
-`uloader`/`barebox`/слот 1 не изменены.
+Result: the Debian kernel lives in NAND (`mtd6`), the root is the SD card via
+USB3, `uloader`/`barebox`/slot 1 are untouched.
 
 ---
 
-## 1. Факты о железе (проверено)
+## 1. Hardware facts (verified)
 
-| Параметр | Значение |
+| Parameter | Value |
 |----------|----------|
 | SoC | Mindspeed C2000, `compatible = "fsl,ls1024a"` |
-| RAM | 1 ГБ (по логу загрузки штатной прошивки) |
-| SPI NOR | 1 МБ: uloader 256K, barebox 512K, env 256K (стирание 64K) |
-| NAND | 256 МБ, страница 2K, блок 128K |
-| MicroSD | **через USB3** (dwc3), в Linux виден как **`/dev/sda`** |
-| LAN | 2 порта через свитч Atheros AR8328; `eth0` = PHY4, `eth1` = PHY6 |
-| Ядро | uImage, ARM, **uncompressed**, load/entry `0x0f008000`, DTB **внутри** образа |
-| initrd | **не нужен** (ext4, USB-storage, xHCI, dwc3, sd — всё `=y` в ядре) |
+| RAM | 1 GB (per the stock Zyxel firmware boot log) |
+| SPI NOR | 1 MB: uloader 256K, barebox 512K, env 256K (64K erase) |
+| NAND | 256 MB, 2K page, 128K block |
+| MicroSD | **via USB3** (dwc3), shows up in Linux as **`/dev/sda`** |
+| LAN | 2 ports through an Atheros AR8328 switch; `eth0` = PHY4, `eth1` = PHY6 |
+| Kernel | uImage, ARM, **uncompressed**, load/entry `0x0f008000`, DTB **inside** the image |
+| initrd | **not needed** (ext4, USB-storage, xHCI, dwc3, sd — all `=y` in the kernel) |
 
-Проверить «своё» железо можно так (Linux, штатная прошивка):
+You can check your hardware like this from Linux (Debian or the stock firmware
+shell):
 
 ```sh
 cat /proc/mtd
@@ -60,231 +61,170 @@ cat /proc/cpuinfo
 free -m
 ```
 
-### Образ системы
+### System image
 
-`nas520_rootfs.img` — это **ext4 на всём диске**, без таблицы разделов:
+`nas520_rootfs.img` is an **ext4 on the whole disk**, without a partition
+table:
 
 ```
 $ file nas520_rootfs.img
 Linux rev 1.0 ext4 filesystem data, UUID=5660100c-…, volume name "SD_SYSTEM"
 ```
 
-Отсюда важное следствие: в Linux карта — `/dev/sda` (не `sda1` и не
-`mmcblk0p1`), и в `root=` должно быть `/dev/sda`.
+An important consequence: in Linux the card is `/dev/sda` (not `sda1` and not
+`mmcblk0p1`), and `root=` must be `/dev/sda`.
 
-Размер файловой системы в образе — около 2.6 ГиБ, поэтому на карте 16 ГБ после
-записи нужно расширить ФС (§5).
+The filesystem inside the image is about 2.6 GiB, so on a 16 GB card the FS
+needs to be grown after writing (§5).
 
 ---
 
-## 2. Разметка флеш-памяти
+## 2. Flash memory layout
 
 ### SPI NOR (`/dev/mtd0…2`)
 
-| mtd | Раздел | Смещение | Размер |
+| mtd | Partition | Offset | Size |
 |-----|--------|----------|--------|
 | 0 | `uloader` | 0x000000 | 256K |
 | 1 | `barebox` | 0x040000 | 512K |
 | 2 | `env` | 0x0C0000 | 256K |
 
-> `uloader` и `barebox` **не трогаем**. Настройки barebox лежат отдельно, в
-> разделе `env` (`/dev/mtd2`).
+> **Do not touch** `uloader` and `barebox`. The barebox settings live
+> separately, in the `env` partition (`/dev/mtd2`).
 
 ### NAND (`/dev/mtd3…8`)
 
-| mtd | Раздел | Смещение | Размер | Назначение |
+| mtd | Partition | Offset | Size | Purpose |
 |-----|--------|----------|--------|------------|
-| 3 | `config` | 0x0000000 | 10M | конфиг/UBI `ubi_config` |
-| 4 | `kernel1` | 0x0A00000 | 10M | ядро слота 1 |
-| 5 | `rootfs1` | 0x1400000 | 110M | система слота 1 |
-| 6 | `kernel2` | 0x8200000 | 10M | **ядро слота 2 — сюда пишем Debian** |
-| 7 | `rootfs2` | 0x8C00000 | 110M | система слота 2 |
-| 8 | `reserved` | 0xFA00000 | 6M | резерв |
+| 3 | `config` | 0x0000000 | 10M | config/UBI `ubi_config` |
+| 4 | `kernel1` | 0x0A00000 | 10M | slot 1 kernel |
+| 5 | `rootfs1` | 0x1400000 | 110M | slot 1 system |
+| 6 | `kernel2` | 0x8200000 | 10M | **slot 2 kernel — this is where we write Debian** |
+| 7 | `rootfs2` | 0x8C00000 | 110M | slot 2 system (stock Zyxel firmware) |
+| 8 | `reserved` | 0xFA00000 | 6M | reserved |
 
-Слоты A/B:
+A/B slots:
 
-| Слот | Ядро | Система | Версия ШП | Переменные env |
+| Slot | Kernel | System | Stock Zyxel firmware version | env variables |
 |------|------|---------|-----------|----------------|
 | 1 | mtd4 | mtd5 | V5.21(AASZ.4) | `kernel_mtd_1=4`, `sysimg_mtd_1=5` |
 | 2 | mtd6 | mtd7 | V5.21(AASZ.5)C0 | `kernel_mtd_2=6`, `sysimg_mtd_2=7` |
 
-На нашем экземпляре `next_bootfrom=2`, `curr_bootfrom=2`. Слот 1 остаётся
-нетронутым — это страховка для отката.
+On our unit `next_bootfrom=2`, `curr_bootfrom=2`. Slot 1 remains untouched —
+that is the insurance for rollback.
 
-Плохие блоки NAND: `0x0F280000` и `0x0F2A0000` — оба в `reserved`.
-**`kernel2` чистый.**
-
----
-
-## 3. Требования
-
-- MicroSD от 4 ГБ (рекомендуется 16 ГБ, A1/A2 или Endurance)
-- USB-UART **3.3V TTL** (5V может убить плату)
-- TFTP-сервер на ноутбуке (или HTTP-сервер, если прошивать из Linux)
-- LAN-кабель в **порт, который соответствует `eth0`** (см. §9.1)
-- Терминал: `picocom`, `minicom`, `screen` или Python + pyserial
+Bad NAND blocks: `0x0F280000` and `0x0F2A0000` — both in `reserved`.
+**`kernel2` is clean.**
 
 ---
 
-## 4. Обязательно: резервная копия флеша
+## 3. Requirements
 
-Снимается **до** любых записей в NAND. Удобнее всего — из штатной системы
-(слот 2), где уже есть `nanddump`, `/dev/mtd*` и рабочие драйверы.
-
-> В самом barebox дамп снять нельзя: `tftp` пишет в файл, а ramfs ограничен
-> ~10 МБ (проверено: `tftp` 22 МБ → `Out of memory`, `bootm` 7.6 МБ → тоже
-> `Out of memory`). Поэтому дамп снимаем из Linux.
-
-### 4.1 Подготовить каталог
-
-Карта при штатной системе смонтирована в `/e-data/<uuid>`:
-
-```sh
-D=/e-data/35b6074c9e7427375cef67d5406a73e8/nand-dump
-mkdir -p "$D" && cd "$D"
-df -h .        # нужно ~260 МБ свободного места
-```
-
-### 4.2 SPI NOR — обычный `dd`
-
-```sh
-dd if=/dev/mtd0 of=mtd0_uloader.bin bs=4096
-dd if=/dev/mtd1 of=mtd1_barebox.bin bs=4096
-dd if=/dev/mtd2 of=mtd2_env.bin    bs=4096
-```
-
-### 4.3 NAND — только `nanddump` (учитывает OOB/ECC)
-
-```sh
-for p in 3 4 5 6 7 8; do
-    nanddump --bb=dumpbad -q -f mtd${p}.bin /dev/mtd${p}
-done
-```
-
-`--bb=dumpbad` — сохраняет и содержимое плохих блоков (для полного дампа это
-правильно). `--omitoob` включён по умолчанию: в файле только данные, без OOB.
-
-### 4.4 Сверить и забрать с карты
-
-```sh
-md5sum *.bin > md5sums.txt
-md5sum -c md5sums.txt
-```
-
-Наш дамп (эталон для сверки):
-
-| mtd | Раздел | Размер, Б | md5 |
-|-----|--------|-----------|-----|
-| 0 | uloader | 262 144 | `6dc46d70479e3a93a84969c43822a16b` |
-| 1 | barebox | 524 288 | `df8a067c91be376a8b22c5081114cce9` |
-| 2 | env | 262 144 | `0c86253e9a6bf403484fd9381a62e055` |
-| 3 | config | 10 485 760 | `dfd028c6da6d25052775c16f97994bea` |
-| 4 | kernel1 | 10 485 760 | `00eb14712dc6419ef92511b418c119c3` |
-| 5 | rootfs1 | 115 343 360 | `9d52e64a596d6fc680a914ffb7474586` |
-| 6 | kernel2 | 10 485 760 | `ed62b015ebfb2459e2400af061a9ea0e` |
-| 7 | rootfs2 | 115 343 360 | `9992781b0a1e51785948743a632083fa` |
-| 8 | reserved | 6 291 456 | `045848c1ba838010840a3d12b9e9863c` |
-
-**Пока копия не лежит на другом носителе — NAND не трогать.**
-
-### 4.5 Восстановление (если понадобится)
-
-```sh
-# NAND: kernel2 — тем же, чем писали
-flash_erase /dev/mtd6 0 0
-nandwrite -a -p /dev/mtd6 mtd6_kernel2.bin
-
-# SPI NOR: env (256 КиБ) — обычный dd после стирания
-flash_erase /dev/mtd2 0 0
-dd if=mtd2_env.bin of=/dev/mtd2 bs=64k
-# dd может ругнуться «fsync failed» — это нормально для MTD,
-# проверить чтением:
-dd if=/dev/mtd2 of=/tmp/env-read.bin bs=64k count=4 status=none
-md5sum /tmp/env-read.bin          # сверить с §4.4
-```
-
-`uloader`/`barebox` (`mtd0`/`mtd1`) восстанавливать не нужно, если их не
-трогали. Если всё же понадобится — только `flashcp` из Linux или
-`update -t barebox`/`update -t uloader` из barebox, и **только** при
-работающем внешнем программаторе как запасном варианте.
+- MicroSD of 4 GB or more (16 GB recommended, A1/A2 or Endurance)
+- USB-UART **3.3V TTL** adapter (5V can kill the board)
+- A TFTP server on a laptop (or an HTTP server, if flashing from Linux)
+- A LAN cable into **the port that corresponds to `eth0`** (see §9.1)
+- A terminal: `picocom`, `minicom`, `screen`, or Python + pyserial
 
 ---
 
-## 5. Подготовка SD-карты
+## 4. Flash backup (optional, legacy)
 
-### 5.1 Запись образа
+A flash dump is **not required** to install Debian. The stock Zyxel firmware
+(the original Zyxel Linux 3.2.54 system, NAND slot 2 / rootfs2) is legacy,
+unsupported and not usable as a working NAS. If you still want an archival
+dump of SPI NOR + NAND (the `dd`/`nanddump` commands, the md5 table, restore
+steps; NAND is data-only, OOB omitted by default), see
+**[STOCK_BACKUP.md](STOCK_BACKUP.md)**.
+
+> ⚠️ **Rollback trade-off:** the full stock rollback in §11 restores `kernel2`
+> (mtd6) and `env` (mtd2) from files from **your own pre-install dump**
+> (`mtd6_kernel2.bin`, `mtd2_env.bin`). If you skip the dump and do not already
+> have copies of these files from your device, that full stock rollback is not
+> available. If you want to keep it, back up at least `mtd2` and `mtd6` before
+> §8 / §9.3 — see **[STOCK_BACKUP.md](STOCK_BACKUP.md)**.
+
+---
+
+## 5. Preparing the SD card
+
+### 5.1 Writing the image
 
 ```sh
-lsblk                                   # найти карту, например /dev/sdX
+lsblk                                   # find the card, e.g. /dev/sdX
 sudo umount /dev/sdX* 2>/dev/null
 sudo dd if=nas520_rootfs.img of=/dev/sdX bs=4M status=progress conv=fsync
 sync
 ```
 
-> ⚠️ `of=/dev/sdX` — **вся карта**, не раздел. В образе нет таблицы разделов.
+> ⚠️ `of=/dev/sdX` — the **whole card**, not a partition. There is no
+> partition table in the image.
 
-Для образа с ядром 6.12 (`nas520_6.12.img.zst` из Releases, см.
-[RELEASE_6.12.md](RELEASE_6.12.md)) — сразу пишем сжатую копию:
+For the 6.12 kernel image (`nas520_6.12.img.zst` from Releases, see
+[RELEASE_6.12.md](RELEASE_6.12.md)) — write the compressed copy directly:
 
 ```sh
 zstd -dc nas520_6.12.img.zst | sudo dd of=/dev/sdX bs=4M status=progress conv=fsync
 sync
 ```
 
-ФС в нём уже 58.2 ГиБ (ext4, без таблицы разделов, `root=/dev/sda`).
+The FS in it is already 58.2 GiB (ext4, no partition table, `root=/dev/sda`).
 
-### 5.2 Расширить ФС на всю карту
+### 5.2 Grow the FS to the whole card
 
-Образ занимает 2.7 ГБ (у образа 6.12 — уже 58.2 ГиБ); на 16-гигабайтной карте
-останется ~12 ГБ неиспользуемых, если этого не сделать:
+The image takes 2.7 GB (the 6.12 image is already 58.2 GiB); on a 16 GB card
+~12 GB would remain unused otherwise:
 
 ```sh
 sudo e2fsck -f /dev/sdX
 sudo resize2fs /dev/sdX
 ```
 
-Проверено на 16-гигабайтной карте: было 2.6 ГиБ, стало **14.8 ГиБ**
-(≈13 ГиБ свободно). Метка `SD_SYSTEM` и UUID при этом сохраняются.
+Verified on a 16 GB card: 2.6 GiB became **14.8 GiB** (≈13 GiB free). The
+`SD_SYSTEM` label and UUID are preserved.
 
-### 5.3 Первая загрузка
+### 5.3 First boot
 
-При **самом первом** старте `/etc/preinit` запускает `zy-nand-get`: он
-распаковывает вендорский initramfs в `/firmware` и вытаскивает `/boot/uImage`
-(ядро 3.2) и `/boot/bb.env` из NAND в файлы на SD. Это занимает около минуты и
-сопровождается шумным выводом в консоль — пугаться не нужно. Ядро системы при
-этом уже наше, из NAND; файлы в `/boot` — просто копии для совместимости.
+On the **very first** boot `/etc/preinit` runs `zy-nand-get`: it unpacks the
+vendor initramfs into `/firmware` and extracts `/boot/uImage` (kernel 3.2)
+and `/boot/bb.env` from NAND into files on the SD. This takes about a minute
+and comes with noisy console output — nothing to be alarmed about. The system
+kernel is already ours, from NAND; the files in `/boot` are just copies kept
+for compatibility.
 
-При следующих загрузках `zy-nand-get` вызывается снова (файл-маркер
-`/etc/.zy-first.done` в этом образе не создаётся), но сразу выходит, потому что
-файлы уже на месте — в логе это одна-две строки, а не минута распаковки.
+On subsequent boots `zy-nand-get` runs again (the marker file
+`/etc/.zy-first.done` is not created in this image) but exits immediately
+because the files are already in place — one or two lines in the log instead
+of a minute of unpacking.
 
 ```sh
-# после первой успешной загрузки (необязательно)
+# after the first successful boot (optional)
 sudo tune2fs -U random /dev/sdX
 ```
 
-> UUID менять безопасно, потому что в `root=` используется `/dev/sda`, а не
-> `UUID=`. Если хотите `root=UUID=…` — меняйте UUID **и** bootargs одновременно.
+> Changing the UUID is safe because `root=` uses `/dev/sda`, not `UUID=`.
+> If you want `root=UUID=…` — change the UUID **and** the bootargs at the
+> same time.
 
 ---
 
-## 6. TFTP-сервер (openSUSE)
+## 6. TFTP server (openSUSE)
 
 ```sh
-# конфликтующий пакет tftp удалить, поставить atftp
+# remove the conflicting tftp package, install atftp
 sudo zypper rm tftp
 sudo zypper in atftp
 
-# каталог по умолчанию
+# default directory
 sudo mkdir -p /srv/tftpboot
 sudo systemctl enable --now atftpd.socket
 
-# проверка
+# check
 echo test | sudo tee /srv/tftpboot/test.txt
 atftp -g -r test.txt -l /tmp/test.txt 127.0.0.1 && cat /tmp/test.txt
 ```
 
-Положить в `/srv/tftpboot/` ядро:
+Put the kernel into `/srv/tftpboot/`:
 
 ```sh
 sudo mount -o loop,ro nas520_rootfs.img /mnt
@@ -292,58 +232,60 @@ sudo cp /mnt/boot/vmlinuz-6.6.84+nas5xx /srv/tftpboot/uImage
 sudo umount /mnt
 ```
 
-(или взять `uImage` из архива автора). Файл уже является uImage с вложенным
-DTB — ничего собирать не нужно.
+(or take the `uImage` from the author's archive). The file is already a
+uImage with the DTB embedded — nothing needs to be built.
 
-Контрольные суммы нашего `uImage`:
+Checksums of our `uImage`:
 
 ```
-размер  7 948 950 байт
+size    7 948 950 bytes
 md5     f9c83441a7f2815c0f95583a1522bdc5
 CRC32   0x7c210d68
 load    0x0f008000
 ```
 
-### Если TFTP не нужен: HTTP
+### If TFTP is not needed: HTTP
 
-Для мелких файлов (скрипты, env-образ) удобнее обычный HTTP — им же потом
-пользуется Debian:
+For small files (scripts, the env image) plain HTTP is more convenient —
+Debian uses it later as well:
 
 ```sh
 python3 -m http.server 8000 --directory /srv/tftpboot
-# на NAS:
+# on the NAS:
 wget http://192.168.0.194:8000/postinstall.sh -O /tmp/postinstall.sh
 ```
 
-TFTP в barebox остаётся нужен только для прошивки разделов (`update … -m tftp`).
+TFTP in barebox remains needed only for flashing partitions
+(`update … -m tftp`).
 
 ---
 
-## 7. Консоль
+## 7. Console
 
 ```sh
 sudo zypper in picocom
 sudo picocom -b 115200 /dev/ttyUSB0
 ```
 
-Если пользователь не в группе `dialout`/`uucp` — либо `sudo`, либо добавить
-себя в группу. При проблемах вида `device reports readiness to read but returned
-no data` — переподключить адаптер.
+If your user is not in the `dialout`/`uucp` group — either use `sudo` or add
+yourself to the group. On errors like `device reports readiness to read but
+returned no data` — replug the adapter.
 
-Вход в barebox: при включении в течение `autoboot_timeout` (3 с) нажать любую
-клавишу. Приглашение: `Barebox-C2K >/`.
+To enter barebox: press any key during `autoboot_timeout` (3 s) at power-on.
+The prompt is `Barebox-C2K >/`.
 
 ---
 
-## 8. Прошивка ядра в NAND
+## 8. Flashing the kernel to NAND
 
-Пишем **только `kernel2`** (mtd6). `uloader`, `barebox` и слот 1 не трогаем.
+We write **only `kernel2`** (mtd6). `uloader`, `barebox` and slot 1 are not
+touched.
 
-> Для образа с ядром **6.12.118 (#9)** используйте `uImage-6.12.118-nas520-xz`
-> из Releases (см. `RELEASE_6.12.md`, там же md5/sha256). Ожидаемый CRC32
-> `0x7c210d68` ниже относится к старому uImage 6.6.
+> For the **6.12.118 (#9)** kernel image use `uImage-6.12.118-nas520-xz` from
+> Releases (see `RELEASE_6.12.md`, md5/sha256 there as well). The expected
+> CRC32 `0x7c210d68` below refers to the old 6.6 uImage.
 
-### Вариант A — из barebox по TFTP (штатный)
+### Option A — from barebox over TFTP (stock method)
 
 ```text
 Barebox-C2K >/ ethact eth0
@@ -353,34 +295,35 @@ Barebox-C2K >/ dhcp
 Barebox-C2K >/ ping 192.168.0.194
 ```
 
-> `serverip` дополнительно прописан в `/env/config`; скрипт `update` его
-> перечитывает, поэтому правильнее сразу указать свой IP ноутбука в
-> `/env/config` (см. §9.3).
+> `serverip` is also set in `/env/config`; the `update` script re-reads it,
+> so it is more correct to put your laptop's IP into `/env/config` right away
+> (see §9.3).
 
-Две типичные ошибки на этом шаге:
+Two typical mistakes at this step:
 
-- `warning: No MAC address set. Using random address …` и следом
-  `tftp failed: Network is down` — не выполнен `dhcp` (или не задан
-  `eth0.ethaddr`). Порядок именно такой: `ethact` → `eth0.ethaddr` → `dhcp`.
-- `dhcp` печатает `T T T …` — не тот порт/нет линка, см. §9.1.
+- `warning: No MAC address set. Using random address …` followed by
+  `tftp failed: Network is down` — `dhcp` was not run (or `eth0.ethaddr` was
+  not set). The order is exactly: `ethact` → `eth0.ethaddr` → `dhcp`.
+- `dhcp` prints `T T T …` — wrong port / no link, see §9.1.
 
 ```text
 Barebox-C2K >/ update -t kernel2 -d nand -m tftp -f uImage -c
 ```
 
-`update` сам стирает раздел, заливает образ, ставит защиту и сверяет CRC.
-Ожидаемый CRC32 — `0x7c210d68`.
+`update` erases the partition, uploads the image, sets the write protection
+and verifies the CRC itself. The expected CRC32 is `0x7c210d68`.
 
-### Вариант B — из Linux (mtd-utils)
+### Option B — from Linux (mtd-utils)
 
-Нужен файл `uImage` на самой NAS (в `/tmp` он не влезет — там tmpfs 5 МБ,
-кладите на SD). Например, забрать по HTTP с ноутбука:
+The `uImage` file is needed on the NAS itself (it will not fit into `/tmp` —
+a 5 MB tmpfs there; put it on the SD). For example, fetch it over HTTP from
+the laptop:
 
 ```sh
-# на ноутбуке
+# on the laptop
 python3 -m http.server 8000 --directory /srv/tftpboot
 
-# на NAS
+# on the NAS
 cd /e-data/<uuid>
 wget http://192.168.0.194:8000/uImage -O uImage
 md5sum uImage        # f9c83441a7f2815c0f95583a1522bdc5
@@ -388,27 +331,27 @@ md5sum uImage        # f9c83441a7f2815c0f95583a1522bdc5
 flash_erase /dev/mtd6 0 0
 nandwrite -a -p /dev/mtd6 ./uImage
 
-# проверка: читаем обратно и сравниваем
+# verification: read back and compare
 nanddump -q /dev/mtd6 | head -c 7948950 | md5sum
 ```
 
-### Проверка bootm
+### bootm check
 
 ```text
 Barebox-C2K >/ bootm /dev/nand0.kernel2.bb
 ```
 
-Если образ битый, `bootm` вернётся с ошибкой, и `/env/bin/boot` сам переключится
-на слот 1. Если же ядро **стартует и паникует** — автопереключения нет, откат
-вручную (§11).
+If the image is broken, `bootm` returns with an error and `/env/bin/boot`
+switches to slot 1 by itself. If the kernel **starts and panics** — there is
+no automatic switch; roll back manually (§11).
 
 ---
 
-## 9. Загрузка Debian
+## 9. Booting Debian
 
-### 9.1 Сеть: какой порт работает
+### 9.1 Network: which port works
 
-В barebox статус линка смотрим так:
+In barebox the link status is checked like this:
 
 ```text
 Barebox-C2K >/ phy stat
@@ -416,74 +359,76 @@ Barebox-C2K >/ phy read 4 1      # PHY4 = eth0
 Barebox-C2K >/ phy read 6 1      # PHY6 = eth1
 ```
 
-Бит `0x0004` в регистре 1 (BMSR) — link up. На нашем экземпляре рабочим оказался
-**`eth0` (PHY4)** — тот порт, который при штатной прошивке числится «вторым».
-`eth1` (PHY6) давал link up, но MAC не передавал (`tx- carrier sense errors`) —
-пакеты не уходили через свитч AR8328.
+Bit `0x0004` in register 1 (BMSR) means link up. On our unit **`eth0`
+(PHY4)** turned out to be the working one — the port that the stock Zyxel
+firmware lists as "second". `eth1` (PHY6) showed link up but the MAC did not
+transmit (`tx- carrier sense errors`) — packets did not make it through the
+AR8328 switch.
 
-Если сеть не поднимается, помогает инициализация свитча:
+If the network does not come up, initializing the switch helps:
 
 ```text
 Barebox-C2K >/ switch init
 ```
 
-### 9.2 Что должно быть в bootargs
+### 9.2 What the bootargs should be
 
-Debian грузится с SD целиком (`/dev/sda`), а `/etc/preinit` **в образе есть** и
-сам делает `zy-hw-init` + `exec /sbin/init`, поэтому `init=` оставляем:
+Debian boots from the SD entirely (`/dev/sda`), and `/etc/preinit` **is
+present in the image** and does `zy-hw-init` + `exec /sbin/init` by itself,
+so keep `init=`:
 
 ```text
 Barebox-C2K >/ bootargs="console=ttyS0,115200n8 init=/etc/preinit root=/dev/sda rootwait rw rootfstype=ext4"
 Barebox-C2K >/ bootm /dev/nand0.kernel2.bb
 ```
 
-Проверить вручную, до любых изменений env. Именно так и стоит делать первый
-запуск Debian.
+Test it manually, before any env changes. This is exactly how the first
+Debian boot should be done.
 
-### 9.3 Сделать конфигурацию постоянной
+### 9.3 Make the configuration persistent
 
-Штатный `/env/bin/boot` собирает `bootargs` сам. Для SD-загрузки в нём уже есть
-ветка `rootfs_loc=sata`, но она жёстко подставляет `root=/dev/sda2` (в образе
-разделов нет, система — на всём диске).
+The stock `/env/bin/boot` assembles `bootargs` itself. For SD boot it already
+has a `rootfs_loc=sata` branch, but it hardcodes `root=/dev/sda2` (the image
+has no partitions; the system sits on the whole disk).
 
-Настройки загрузчика — это не файл на диске, а раздел `env` в SPI (`mtd2`).
-barebox монтирует его как каталог `/env`; правятся два файла: `/env/config` и
-`/env/bin/boot`.
+The bootloader settings are not a file on disk but the `env` partition in SPI
+(`mtd2`). barebox mounts it as the `/env` directory; two files are edited:
+`/env/config` and `/env/bin/boot`.
 
-#### Что правим
+#### What to change
 
-| Файл | Было | Стало |
+| File | Was | Becomes |
 |------|------|-------|
 | `/env/config` | `rootfs_loc=nand` | `rootfs_loc=sata` |
 | `/env/config` | `rootfs_type=ubifs` | `rootfs_type=ext4` |
-| `/env/config` | `eth0.serverip=192.168.1.70` | IP вашего ноутбука (TFTP) |
+| `/env/config` | `eth0.serverip=192.168.1.70` | your laptop's IP (TFTP) |
 | `/env/bin/boot` | `root=/dev/sda2 …` | `root=/dev/sda … rootwait` |
 
-Дополнительно (необязательно, но чище): в `/env/config` убрать строку
-`pcie_gen1_only=yes` и строку `bootargs="$bootargs mac_addr=…"`. Оба параметра
-нужны были вендорскому ядру 3.2; ядро 6.6 грузится без них (проверено), а в
-cmdline они давали мусор `mac_addr=,,`.
+Additionally (optional, but cleaner): in `/env/config` remove the line
+`pcie_gen1_only=yes` and the line `bootargs="$bootargs mac_addr=…"`. Both
+parameters were needed by the vendor 3.2 kernel; the 6.6 kernel boots without
+them (verified), and in the cmdline they produced the garbage `mac_addr=,,`.
 
-#### Как править: встроенный редактор
+#### How to edit: the built-in editor
 
-В этой сборке barebox **нет `setenv`**, зато есть `sedit`. Управление:
+This barebox build has **no `setenv`**, but it does have `sedit`. Controls:
 
-- `sedit /env/config` — открыть файл;
-- **Ctrl-D** — сохранить и выйти, **Ctrl-C** — выйти без сохранения.
+- `sedit /env/config` — open the file;
+- **Ctrl-D** — save and exit, **Ctrl-C** — exit without saving.
 
-Порядок (проверено на устройстве):
+The sequence (verified on the device):
 
 ```text
-Barebox-C2K >/ mw 0x904700D0 0x010000A0     # покормить MCU-сторож
+Barebox-C2K >/ mw 0x904700D0 0x010000A0     # feed the MCU watchdog
 Barebox-C2K >/ sedit /env/config
 Barebox-C2K >/ sedit /env/bin/boot
-Barebox-C2K >/ cat /env/config              # проверить глазами
+Barebox-C2K >/ cat /env/config              # check by eye
 Barebox-C2K >/ cat /env/bin/boot
 Barebox-C2K >/ saveenv
 Barebox-C2K >/ reset
 ```
 
-`saveenv` печатает примерно:
+`saveenv` prints roughly:
 
 ```text
 saving environment
@@ -495,13 +440,13 @@ Erasing Done.
 Wrote 13568 bytes at sec 12 in 53 iterations.
 ```
 
-(13568 байт — это размер нашего env; у вас может отличаться. Стираются сектора
-12–13 SPI, то есть только раздел `env`.)
+(13568 bytes is the size of our env; yours may differ. SPI sectors 12–13 are
+erased, i.e. only the `env` partition.)
 
-#### Что должно получиться
+#### What you should get
 
-После `reset` Debian грузится сам, а в консоли видна такая командная строка
-(проверенная):
+After `reset` Debian boots on its own, and the console shows this command
+line (verified):
 
 ```text
 Kernel command line: console=ttyS0,115200n8 init=/etc/preinit  ip=dhcp \
@@ -510,18 +455,19 @@ Kernel command line: console=ttyS0,115200n8 init=/etc/preinit  ip=dhcp \
   usb3_internal_clk=yes
 ```
 
-Ключевое: `root=/dev/sda` и `rootwait`. Если увидели `root=ubi0:rootfs` — env не
-применился (не сохранён, либо правка не в тот файл): снова `sedit` + `saveenv`.
+The key parts: `root=/dev/sda` and `rootwait`. If you see `root=ubi0:rootfs`
+— the env did not take effect (not saved, or the wrong file was edited): do
+`sedit` + `saveenv` again.
 
-> ⚠️ Пока в env стоит `rootfs_loc=sata`, штатная прошивка из NAND больше не
-> загружается: её корень остался в NAND (ubifs), а env теперь указывает на
-> `/dev/sda`. Откат — §11.
+> ⚠️ While the env has `rootfs_loc=sata`, the stock Zyxel firmware (Linux
+> 3.2.54, NAND rootfs2) can no longer boot: its root stayed in NAND (ubifs),
+> and the env now points to `/dev/sda`. Rollback — §11.
 
-#### Способ без редактора (необязательный)
+#### Method without the editor (optional)
 
-Если править в терминале неудобно (например, доступ только «вслепую» по
-serial), env можно собрать на ноутбуке и залить готовым образом:
-`tools/envfs.py` (приложение D). Проверенный порядок:
+If editing in a terminal is inconvenient (for example, "blind" serial access
+only), the env can be assembled on the laptop and uploaded as a ready image:
+`tools/envfs.py` (Appendix D). Verified sequence:
 
 ```text
 Barebox-C2K >/ ethact eth0; eth0.ethaddr=5C:F4:AB:64:B7:CA; dhcp
@@ -535,52 +481,54 @@ Barebox-C2K >/ saveenv /dev/env0 /envtest
 Barebox-C2K >/ reset
 ```
 
-`loadenv` в `/envtest` ничего не меняет в рабочем `/env` — это «прогон» нового
-образа до записи во флеш. Тем же способом восстанавливается исходный env из
-дампа `mtd2_env.bin`.
+`loadenv` into `/envtest` changes nothing in the working `/env` — it is a
+trial run of the new image before anything is written to flash. The original
+env is restored from the `mtd2_env.bin` dump the same way.
 
-### 9.4 Watchdog и вентилятор (подробно)
+### 9.4 Watchdog and fan (in detail)
 
-На плате **два независимых сторожа**. Именно из-за них плата «сама» перезагружалась
-в barebox и сильно грелась.
+The board has **two independent watchdogs**. They are exactly why the board
+"rebooted by itself" in barebox and got very hot.
 
-| Сторож | Что это | Таймаут | Кто кормит |
+| Watchdog | What it is | Timeout | Who feeds it |
 |--------|---------|---------|------------|
-| **SoC WDT** | аппаратный таймер C2000, `fsl,ls1024a-wdt`, драйвер `CONFIG_LS1024A_WATCHDOG=y` (встроен) | 15 с, пинг каждые 5 с (`/etc/watchdog.conf`) | `/usr/sbin/watchdog` (юнит `watchdog.service`) |
-| **MCU watchdog** | внешний MCU (`zyxel,nas-mcu`, линия `wdt`); если не «гладить» — передёргивает питание CPU | ~60 с (по комментарию вендорского `zy-hw-init`) | прямая запись в GPIO-регистр `0x904700D0` (значение `0x010000A0`) и `nas_keep_alive.sh` |
+| **SoC WDT** | C2000 hardware timer, `fsl,ls1024a-wdt`, driver `CONFIG_LS1024A_WATCHDOG=y` (built-in) | 15 s, pinged every 5 s (`/etc/watchdog.conf`) | `/usr/sbin/watchdog` (the `watchdog.service` unit) |
+| **MCU watchdog** | an external MCU (`zyxel,nas-mcu`, the `wdt` line); if not "petted", it power-cycles the CPU | ~60 s (per a comment in the vendor `zy-hw-init`) | direct writes to the GPIO register `0x904700D0` (value `0x010000A0`) and `nas_keep_alive.sh` |
 
 #### barebox
 
-`barebox` MCU-сторож не кормит. Отсюда «спонтанные» ребуты через некоторое время
-после входа в консоль. Лечится ровно теми командами, что стоят в штатных
-`/env/bin/init` / `/env/bin/boot`:
+`barebox` does not feed the MCU watchdog. Hence the "spontaneous" reboots
+some time after you enter the console. The fix is exactly the commands found
+in the stock `/env/bin/init` / `/env/bin/boot`:
 
 ```text
-mw 0x904700D0 0x010000A0     # MCU: сброс/стоп сторожа
-mw 0x90470058 0x05000000     # вентилятор
+mw 0x904700D0 0x010000A0     # MCU: reset/stop the watchdog
+mw 0x90470058 0x05000000     # fan
 mw 0x90458000 0x80000001     # PWM
 mw 0x90458028 0x80001388
 mw 0x9045802C 0x00000fa0
 ```
 
-> Записи `mw` живут только в RAM — после каждого сброса их нужно повторять.
-> Поэтому они и вписаны в скрипты, которые выполняются при каждой загрузке.
+> The `mw` writes live in RAM only — they must be repeated after every reset.
+> That is why they are written into the scripts that run at every boot.
 
-В ветках ошибок MFG-скрипта вендора используется другое значение —
-`mw 0x904700D0 0x020000A0` (по смыслу — принудительный сброс). **Не путать** с
-`0x010000A0`: первое «дёргает» плату, второе — успокаивает сторожа.
+The error branches of the vendor MFG script use a different value —
+`mw 0x904700D0 0x020000A0` (in effect, a forced reset). **Do not confuse** it
+with `0x010000A0`: the first "toggles" the board, the second calms the
+watchdog.
 
-#### Что делает Debian
+#### What Debian does
 
-1. **`/etc/preinit` → `/usr/local/bin/zy-hw-init`** (выполняется как `init=`,
-   то есть очень рано):
-   - ждёт до 10 с появления `/dev/comcerto_wdt` **или** `/dev/watchdog0`;
-   - если узел найден — запускает `/sbin/watchdog -t 8 -T 15 <узел>`;
-   - `echo 1 > /proc/mcu_wdt` — «остановить MCU-watchdog» (`1` = стоп,
-     `0` = снова включить). На нашем экземпляре `/proc/mcu_wdt` = `1`.
-2. **`/etc/rc.local`** — `busybox devmem 0x904700D0 w 0x010000A0` (ещё раз
-   кормит MCU до входа в multi-user).
-3. **`watchdog.service`** — штатный демон Debian с `/etc/watchdog.conf`:
+1. **`/etc/preinit` → `/usr/local/bin/zy-hw-init`** (runs as `init=`, i.e.
+   very early):
+   - waits up to 10 s for `/dev/comcerto_wdt` **or** `/dev/watchdog0` to
+     appear;
+   - if the node is found — starts `/sbin/watchdog -t 8 -T 15 <node>`;
+   - `echo 1 > /proc/mcu_wdt` — "stop the MCU watchdog" (`1` = stop,
+     `0` = enable again). On our unit `/proc/mcu_wdt` = `1`.
+2. **`/etc/rc.local`** — `busybox devmem 0x904700D0 w 0x010000A0` (feeds the
+   MCU once more before multi-user).
+3. **`watchdog.service`** — the stock Debian daemon with `/etc/watchdog.conf`:
 
    ```text
    watchdog-device   = /dev/watchdog
@@ -590,10 +538,11 @@ mw 0x9045802C 0x00000fa0
    priority          = 1
    ```
 
-   Именно он (PID `watchdog`, родитель — `watchdogd`) держит `/dev/watchdog`.
+   It is the one (PID `watchdog`, parent `watchdogd`) that holds
+   `/dev/watchdog`.
 4. **`nas-watchdog.service`** (`WantedBy=multi-user.target`,
    `DefaultDependencies=no`, `After=local-fs.target`, `Restart=always`,
-   RT-приоритет 99) → **`/usr/local/bin/nas_keep_alive.sh`**:
+   RT priority 99) → **`/usr/local/bin/nas_keep_alive.sh`**:
 
    ```sh
    dmesg -n 1
@@ -604,181 +553,187 @@ mw 0x9045802C 0x00000fa0
    done
    ```
 
-   Задумано так, что один процесс кормит **оба** сторожа. На практике
-   `/dev/watchdog` уже занят демоном из п. 3, поэтому `echo . > /dev/watchdog`
-   каждые 5 секунд даёт `Device or resource busy` в журнале. MCU при этом
-   действительно кормится (строка `devmem` работает). Лечится одной правкой —
-   §10.1.
+   The design is that one process feeds **both** watchdogs. In practice
+   `/dev/watchdog` is already taken by the daemon from item 3, so
+   `echo . > /dev/watchdog` produces `Device or resource busy` in the journal
+   every 5 seconds. The MCU is really being fed though (the `devmem` line
+   works). Fixed by a single edit — §10.1.
 
-В ядре включено:
+Enabled in the kernel:
 
 ```
 CONFIG_WATCHDOG=y
 CONFIG_LS1024A_WATCHDOG=y
-CONFIG_WATCHDOG_HANDLE_BOOT_ENABLED=y   # если WDT уже запущен загрузчиком,
-                                        # ядро кормит его до передачи в userspace
-# CONFIG_WATCHDOG_NOWAYOUT is not set   # корректное закрытие (magic close) работает
-CONFIG_WATCHDOG_OPEN_TIMEOUT=0          # нет принудительного таймаута открытия
+CONFIG_WATCHDOG_HANDLE_BOOT_ENABLED=y   # if the WDT is already started by the
+                                        # bootloader, the kernel feeds it until
+                                        # userspace takes over
+# CONFIG_WATCHDOG_NOWAYOUT is not set   # proper closing (magic close) works
+CONFIG_WATCHDOG_OPEN_TIMEOUT=0          # no forced open timeout
 ```
 
-Что реально на устройстве:
+What is actually on the device:
 
 ```text
 $ ls -l /dev/watchdog*
 crw------- 1 root root  10, 130 /dev/watchdog      # SoC WDT (misc)
-crw------- 1 root root 248,   0 /dev/watchdog0     # тот же WDT (cdev)
+crw------- 1 root root 248,   0 /dev/watchdog0     # the same WDT (cdev)
 
 $ pgrep -a watchdog
-38 watchdogd               # поток ядра
-550 /usr/sbin/watchdog     # демон Debian
+38 watchdogd               # kernel thread
+550 /usr/sbin/watchdog     # Debian daemon
 
 $ cat /proc/mcu_wdt
-1                          # MCU-сторож остановлен
+1                          # MCU watchdog stopped
 
 $ systemctl is-active watchdog nas-watchdog
 active
 active
 ```
 
-- `zy-hw-init` ищет `/dev/comcerto_wdt` **или** `/dev/watchdog0` — второй узел
-  в 6.6 есть, поэтому демон стартует нормально.
-- Узел открывается **эксклюзивно**, отсюда и `EBUSY` у `nas_keep_alive.sh`.
-  Проверить, кто держит: `sudo fuser -v /dev/watchdog`.
-- `wdctl` (util-linux) на этой сборке информации не отдаёт — смотрите
+- `zy-hw-init` looks for `/dev/comcerto_wdt` **or** `/dev/watchdog0` — the
+  second node exists in 6.6, so the daemon starts normally.
+- The node is opened **exclusively**, hence the `EBUSY` from
+  `nas_keep_alive.sh`. To check who holds it: `sudo fuser -v /dev/watchdog`.
+- `wdctl` (util-linux) reports no information on this build — see
   `dmesg | grep -i wdt`.
 
-#### Гонка на загрузке
+#### The boot race
 
-`barebox` кормит MCU прямо перед `bootm` и даёт ~60 с. За это время Debian
-должен дойти до `rc.local` / `nas-watchdog`. Если USB-корень определяется
-долго (или ФС проверяется), возможен цикл перезагрузок каждые ~60 с.
+`barebox` feeds the MCU right before `bootm` and buys ~60 s. In that time
+Debian must reach `rc.local` / `nas-watchdog`. If the USB root takes long to
+be detected (or the FS is being checked), a reboot loop every ~60 s is
+possible.
 
-Как отличить:
+How to tell the difference:
 
-- ребут примерно через 60 с после старта ядра, паники нет → не кормится MCU;
-- ребут через ~15 с после старта userspace → открыт SoC WDT, но его никто не
-  пингует (нет `nas_keep_alive.sh`).
+- a reboot about 60 s after the kernel starts, no panic → the MCU is not fed;
+- a reboot ~15 s after userspace starts → the SoC WDT is open but nobody
+  pings it (no `nas_keep_alive.sh`).
 
-Если нужно гарантированно пережить медленную загрузку — добавить в `/etc/preinit`
-(он выполняется как init до systemd) строку:
+If you need to reliably survive a slow boot — add the following line to
+`/etc/preinit` (it runs as init before systemd):
 
 ```sh
 busybox devmem 0x904700D0 w 0x010000A0
 ```
 
-`rootdelay=` для этого не годится: он задерживает монтирование корня, то есть
-увеличивает именно то окно, в котором MCU не кормится.
+`rootdelay=` is not suitable here: it delays mounting the root, i.e. it
+widens exactly the window in which the MCU is not fed.
 
-#### Проверка
+#### Verification
 
 ```bash
 ls -l /dev/watchdog*
-cat /proc/mcu_wdt 2>/dev/null      # 1 = MCU-сторож остановлен
-sudo fuser -v /dev/watchdog        # кто держит узел
+cat /proc/mcu_wdt 2>/dev/null      # 1 = MCU watchdog stopped
+sudo fuser -v /dev/watchdog        # who holds the node
 dmesg | grep -iE "wdt|watchdog|mcu"
 systemctl is-active watchdog nas-watchdog
-journalctl -b | grep -c "resource busy"   # должно быть 0 после §10.1
+journalctl -b | grep -c "resource busy"   # must be 0 after §10.1
 ```
 
-Если `/proc/mcu_wdt` существует: `echo 1 > /proc/mcu_wdt` — стоп (без ребута),
-`echo 0 > /proc/mcu_wdt` — снова включить.
+If `/proc/mcu_wdt` exists: `echo 1 > /proc/mcu_wdt` — stop (without a
+reboot), `echo 0 > /proc/mcu_wdt` — enable again.
 
-#### Если плата уходит в ребут-цикл
+#### If the board goes into a reboot loop
 
-1. Остановить autoboot в barebox.
-2. Не грузить Debian: `bootm /dev/nand0.kernel1.bb` (слот 1), либо временно
-   `bootargs="console=ttyS0,115200 init=/bin/sh"` и в шелле:
+1. Stop autoboot in barebox.
+2. Do not boot Debian: `bootm /dev/nand0.kernel1.bb` (slot 1), or temporarily
+   set `bootargs="console=ttyS0,115200 init=/bin/sh"` and in the shell:
    ```sh
    devmem 0x904700D0 w 0x010000A0
    mount -o remount,rw /
    ```
-3. Починить `nas-watchdog` / `rc.local` либо добавить petting в `/etc/preinit`.
+3. Fix `nas-watchdog` / `rc.local`, or add feeding to `/etc/preinit`.
 
-Если ядро уже загрузилось, но зависло (например, паника `VFS: Unable to mount
-root fs`), перезагрузить плату можно по serial без кнопки питания:
+If the kernel has already booted but hung (for example, a `VFS: Unable to
+mount root fs` panic), the board can be rebooted over serial without the
+power button:
 
 ```text
-BREAK            # break-условие (в picocom — Ctrl-A Ctrl-B, в screen — Ctrl-A B)
+BREAK            # break condition (picocom: Ctrl-A Ctrl-B, screen: Ctrl-A B)
 b                # SysRq-b = reboot
 ```
 
-В ядре `CONFIG_MAGIC_SYSRQ=y`, `CONFIG_MAGIC_SYSRQ_SERIAL=y`. После паники
-`CONFIG_PANIC_TIMEOUT=0` — то есть ядро **не** перезагружается само, а висит;
-через ~60 с его всё равно передёрнет MCU-сторож, и плата вернётся в barebox.
+The kernel has `CONFIG_MAGIC_SYSRQ=y`, `CONFIG_MAGIC_SYSRQ_SERIAL=y`. After a
+panic `CONFIG_PANIC_TIMEOUT=0` — i.e. the kernel does **not** reboot on its
+own but hangs; after ~60 s the MCU watchdog power-cycles it anyway, and the
+board returns to barebox.
 
-#### Вентилятор — это отдельно
+#### The fan is a separate matter
 
-Симптомы похожи (ребут/перегрев), причины разные: без PWM радиатор греется, без
-petting'а плата перезагружается.
+The symptoms look similar (reboot/overheating), the causes differ: without
+PWM the heatsink heats up; without feeding the board reboots.
 
-Что реально в образе:
+What is actually in the image:
 
-- `fancontrol.service` есть, но **всегда inactive**: у него
-  `ConditionFileNotEmpty=/etc/fancontrol`, а файла в образе нет (нет и
-  `pwmconfig`-конфига, и `hwmon`-узлов).
-- `zy-fanctrl.timer` **не существует** (его нет ни в `/etc/systemd/system`, ни в
-  `/lib/systemd/system`).
-- `/usr/local/bin/select-fan-speed.sh` — интерактивный whiptail-хелпер: читает
-  текущий ШИМ и правит строку в `/etc/rc.local`. В неинтерактивной установке
-  бесполезен.
-- `/usr/local/sbin/fanctrl.sh` — авторегулятор по температуре (порог 40/42/45/49 °C),
-  но он ниоткуда не запускается автоматически.
-- `/sys/class/thermal` и `/sys/class/hwmon` в этом ядре **пусты**; температура
-  читается напрямую с MCU: `sudo i2cget -y 0 0x0a 0x07` (значение в °C,
-  например `0x1f` = 31 °C).
+- `fancontrol.service` exists but is **always inactive**: it has
+  `ConditionFileNotEmpty=/etc/fancontrol`, and there is no such file in the
+  image (no `pwmconfig` config, and no `hwmon` nodes either).
+- `zy-fanctrl.timer` **does not exist** (it is in neither
+  `/etc/systemd/system` nor `/lib/systemd/system`).
+- `/usr/local/bin/select-fan-speed.sh` — an interactive whiptail helper:
+  reads the current PWM and edits a line in `/etc/rc.local`. Useless in a
+  non-interactive setup.
+- `/usr/local/sbin/fanctrl.sh` — an automatic temperature-based regulator
+  (thresholds 40/42/45/49 °C), but nothing starts it automatically.
+- `/sys/class/thermal` and `/sys/class/hwmon` are **empty** in this kernel;
+  the temperature is read directly from the MCU: `sudo i2cget -y 0 0x0a 0x07`
+  (value in °C, e.g. `0x1f` = 31 °C).
 
-Вентилятор при этом работает: в `/env/bin/boot` перед `bootm` записываются
-регистры PWM (`0x9045802C` = `0xfa0`), но после загрузки Debian читается другое
-значение — им управляет уже ядро. Фактическое состояние смотрим так:
+The fan does work: `/env/bin/boot` writes the PWM registers before `bootm`
+(`0x9045802C` = `0xfa0`), but after Debian boots a different value is read —
+the kernel is in control then. Check the actual state like this:
 
 ```bash
-sudo mmiotool -r 0x9045802C     # ШИМ, на нашем экземпляре 0x000005dc
+sudo mmiotool -r 0x9045802C     # PWM, 0x000005dc on our unit
 sudo mmiotool -r 0x90470058     # 0x05000000
 ```
 
-`0x000005dc` соответствует примерно 1200 об/мин. Если вентилятор шумит или,
-наоборот, стоит — задайте значение вручную (`sudo mmiotool -w 0x9045802C
-0x00000fa0`) и проверьте температуру; чтобы значение сохранялось после
-перезагрузки, добавьте такую строку в `/etc/rc.local`.
+`0x000005dc` corresponds to roughly 1200 rpm. If the fan is noisy or, on the
+contrary, stopped — set the value manually
+(`sudo mmiotool -w 0x9045802C 0x00000fa0`) and check the temperature; to make
+the value survive a reboot, add such a line to `/etc/rc.local`.
 
 ---
 
-## 10. После установки
+## 10. After installation
 
-### 10.1 Опционально: `tools/postinstall.sh`
+### 10.1 Optional: `tools/postinstall.sh`
 
-Скрипт лежит в репозитории, безопасен и идемпотентен (можно запускать сколько
-угодно раз). Ничего не требует для загрузки — это мелкие правки «чтобы не
-мешало». Лечит **уже установленную** систему: переустанавливать образ не нужно,
-правки живут в файловой системе SD.
+The script lives in the repository, is safe and idempotent (it can be run any
+number of times). Nothing it does is required for booting — these are minor
+fixes "so it does not get in the way". It fixes the **already installed**
+system: no need to reinstall the image, the fixes live in the SD filesystem.
 
 ```bash
-# на ноутбуке
+# on the laptop
 python3 -m http.server 8000 --directory /srv/tftpboot
 
-# на NAS
+# on the NAS
 curl -fsSL http://192.168.0.194:8000/postinstall.sh -o /tmp/postinstall.sh
-sudo sh /tmp/postinstall.sh --check   # посмотреть, что будет сделано
-sudo sh /tmp/postinstall.sh           # применить
+sudo sh /tmp/postinstall.sh --check   # see what will be done
+sudo sh /tmp/postinstall.sh           # apply
 ```
 
-Версия скрипта печатается в первой строке (`nas520 postinstall v1.1.0`),
-применённые шаги пишутся в `/var/lib/nas520-postinstall/applied.log` с версией
-и временем. Это значит, что после обновления скрипта достаточно скачать его
-заново и запустить — новые шаги применятся, старые пропустятся.
+The script version is printed in the first line (`nas520 postinstall
+v1.1.0`); applied steps are written to
+`/var/lib/nas520-postinstall/applied.log` with the version and time. This
+means that after a script update it is enough to download it again and run
+it — new steps are applied, old ones are skipped.
 
-Что делает:
+What it does:
 
-1. В `/usr/local/bin/nas_keep_alive.sh` комментирует строку
-   `echo . > /dev/watchdog` (делает резервную копию `.orig`), оставляя
-   кормление MCU через `0x904700D0`, и перезапускает `nas-watchdog.service`.
-   Результат: в журнале больше нет `Device or resource busy` каждые 5 секунд.
-2. Маскирует `fancontrol.service`, который в этом образе не может запуститься
-   (нет `/etc/fancontrol`). Если `/etc/fancontrol` есть — не трогает.
-3. Печатает состояние: узлы watchdog, `/proc/mcu_wdt`, статусы юнитов,
-   температуру (`i2cget 0 0x0a 0x07`) и текущий ШИМ вентилятора.
+1. In `/usr/local/bin/nas_keep_alive.sh` it comments out the line
+   `echo . > /dev/watchdog` (keeping a `.orig` backup), leaves the MCU
+   feeding via `0x904700D0` in place, and restarts `nas-watchdog.service`.
+   Result: the journal no longer shows `Device or resource busy` every
+   5 seconds.
+2. Masks `fancontrol.service`, which cannot start in this image (no
+   `/etc/fancontrol`). If `/etc/fancontrol` exists — it is left alone.
+3. Prints the state: watchdog nodes, `/proc/mcu_wdt`, unit statuses,
+   temperature (`i2cget 0 0x0a 0x07`) and the current fan PWM.
 
-Проверенный вывод (первый запуск после отката правок):
+Verified output (first run after reverting the edits):
 
 ```text
 nas520 postinstall v1.1.0 (apply mode)
@@ -803,52 +758,52 @@ fancontrol.service: masked (no /etc/fancontrol)	v1.1.0	2026-11-19T04:01:11Z
 done.
 ```
 
-Повторный запуск:
+Second run:
 
 ```text
    already done: watchdog feeder patched
    already done: fancontrol.service masked
 ```
 
-`--check` (он же `--dry-run`) ничего не меняет, только печатает `would …`.
+`--check` (same as `--dry-run`) changes nothing, it only prints `would …`.
 
-Откат: вернуть `nas_keep_alive.sh.orig` и выполнить
-`sudo systemctl unmask fancontrol` (при желании — `rm -rf
-/var/lib/nas520-postinstall`).
+Rollback: restore `nas_keep_alive.sh.orig` and run
+`sudo systemctl unmask fancontrol` (optionally also
+`rm -rf /var/lib/nas520-postinstall`).
 
-### 10.2 Проверки после установки
+### 10.2 Post-installation checks
 
-Это не пересказ авторских скриптов, а быстрый способ убедиться, что образ
-живой:
+This is not a retelling of the author's scripts, just a quick way to make
+sure the image is alive:
 
 ```bash
-# система и диск
+# system and disk
 uname -a                       # 6.6.84+nas5xx
-lsblk                          # /dev/sda — ваша SD, без разделов
-df -h /                        # весь объём карты (~15G)
+lsblk                          # /dev/sda — your SD, no partitions
+df -h /                        # the full card capacity (~15G)
 
-# сеть (PFE)
-ip -br a                       # eth0 UP с адресом
+# network (PFE)
+ip -br a                       # eth0 UP with an address
 lsmod | grep pfe
 dmesg | grep -i pfe | tail
 
 # Cockpit
 curl -k -s -o /dev/null -w '%{http_code}\n' https://127.0.0.1:9090   # 200
 
-# watchdog и вентилятор
+# watchdog and fan
 cat /proc/mcu_wdt              # 1
 systemctl is-active watchdog nas-watchdog
-sudo i2cget -y 0 0x0a 0x07     # температура в °C
-sudo mmiotool -r 0x9045802C    # ШИМ
+sudo i2cget -y 0 0x0a 0x07     # temperature in °C
+sudo mmiotool -r 0x9045802C    # PWM
 
-# RAID-обвязка автора образа
+# the image author's RAID plumbing
 ls /etc/udev/rules.d/99-raid-rebuild.rules
 cat /etc/mdadm/mdadm.conf
-systemctl status mdmonitor --no-pager   # inactive, пока нет массивов — это нормально
+systemctl status mdmonitor --no-pager   # inactive while there are no arrays — normal
 journalctl -t raid-auto -n 20 --no-pager
 ```
 
-Если Ethernet не появился:
+If Ethernet did not appear:
 
 ```bash
 dmesg | grep -i pfe
@@ -858,30 +813,37 @@ ip link
 
 ---
 
-## 11. Откат
+## 11. Rollback
 
-`uloader`, `barebox`, `config`, `kernel1`, `rootfs1`, `rootfs2` и `reserved` не
-менялись. Переписаны ровно два раздела:
+> ⚠️ This rollback requires your own `mtd6_kernel2.bin` and `mtd2_env.bin`
+> files from a dump taken before installation (see
+> [STOCK_BACKUP.md](STOCK_BACKUP.md)). The dump is optional to run Debian, but
+> without these files the full stock rollback is not possible.
 
-| Раздел | Что теперь | Чем вернуть |
+`uloader`, `barebox`, `config`, `kernel1`, `rootfs1`, `rootfs2` and
+`reserved` were not changed. Exactly two partitions were rewritten:
+
+| Partition | What is there now | How to restore |
 |--------|-----------|-------------|
-| `kernel2` (mtd6) | ядро Debian | `mtd6_kernel2.bin` из дампа |
-| `env` (mtd2) | `rootfs_loc=sata`, `root=/dev/sda` | `mtd2_env.bin` из дампа |
+| `kernel2` (mtd6) | Debian kernel | `mtd6_kernel2.bin` from the dump |
+| `env` (mtd2) | `rootfs_loc=sata`, `root=/dev/sda` | `mtd2_env.bin` from the dump |
 
-Полный откат = вернуть оба раздела. Порядок важен: **сначала ядро, потом env**,
-иначе плата попробует загрузить вендорский корень с ядром Debian.
+A full rollback = restoring both partitions. The order matters: **kernel
+first, then env**, otherwise the board will try to boot the vendor root with
+the Debian kernel. The dump files themselves are described in
+[STOCK_BACKUP.md](STOCK_BACKUP.md) (optional/archival).
 
-### Из Debian (проверено)
+### From Debian (verified)
 
 ```sh
-# на ноутбуке
+# on the laptop
 python3 -m http.server 8000 --directory /home/valov/nas520-nand-dump
 
-# на NAS
+# on the NAS
 cd /tmp
 wget http://192.168.0.194:8000/mtd6_kernel2.bin -O k2.bin
 wget http://192.168.0.194:8000/mtd2_env.bin     -O env.bin
-md5sum k2.bin env.bin      # сверить с таблицей §4.4
+md5sum k2.bin env.bin      # compare with the md5 table in STOCK_BACKUP.md
 
 sudo flash_erase /dev/mtd6 0 0
 sudo nandwrite -a -p /dev/mtd6 k2.bin
@@ -890,79 +852,82 @@ sudo flash_erase /dev/mtd2 0 0
 sudo dd if=env.bin of=/dev/mtd2 bs=64k
 ```
 
-`dd: fsync failed for '/dev/mtd2': Invalid argument` — это нормально: MTD не
-поддерживает `fsync`, запись при этом выполняется. Проверка чтением:
+`dd: fsync failed for '/dev/mtd2': Invalid argument` is normal: MTD does not
+support `fsync`, but the write does happen. Verify by reading back:
 
 ```sh
 sudo dd if=/dev/mtd2 of=/tmp/env-read.bin bs=64k count=4 status=none
-md5sum /tmp/env-read.bin   # должен совпасть с mtd2_env.bin
+md5sum /tmp/env-read.bin   # must match mtd2_env.bin
 ```
 
-После `sudo reboot` плата грузится ровно как до установки.
+After `sudo reboot` the board boots the original stock firmware again, exactly
+as it did before the installation (the stock system itself remains
+legacy/unsupported as a NAS).
 
-### Из barebox (если Debian не грузится)
+### From barebox (if Debian does not boot)
 
-Env можно вернуть и без Linux — тем же проверенным способом, что в §9.3:
-`tftp` → `memcpy` → `loadenv` в отдельный каталог → `saveenv /dev/env0 <каталог>`.
-Ядро в NAND из barebox удобнее всего вернуть штатной командой вендора:
+The env can be restored without Linux too — the same verified way as in
+§9.3: `tftp` → `memcpy` → `loadenv` into a separate directory →
+`saveenv /dev/env0 <directory>`. The kernel in NAND is easiest to restore
+from barebox with the stock vendor command:
 
 ```text
 Barebox-C2K >/ ethact eth0; eth0.ethaddr=5C:F4:AB:64:B7:CA; dhcp
 Barebox-C2K >/ update -t kernel2 -d nand -m tftp -f mtd6_kernel2.bin
 ```
 
-> Этот вариант **не проверялся**: `update` рассчитан на uImage и сам считает CRC.
-> Если он откажется — восстановите `kernel2` из Debian командой `nandwrite`
-> (см. выше): Debian грузится независимо от содержимого `kernel2`, пока живы
-> env и SD.
+> This variant was **not verified**: `update` expects a uImage and computes
+> the CRC itself. If it refuses — restore `kernel2` from Debian with
+> `nandwrite` (see above): Debian boots regardless of the `kernel2` contents
+> as long as the env and the SD are alive.
 
-### Если испорчен только env
+### If only the env is broken
 
-`env` — отдельный раздел SPI; `uloader`/`barebox` он не затрагивает, плата в
-любом случае дойдёт до приглашения `Barebox-C2K >/`. Достаточно восстановить
-`mtd2_env.bin` любым из способов выше.
+`env` is a separate SPI partition; it does not affect `uloader`/`barebox`,
+and the board will reach the `Barebox-C2K >/` prompt in any case. It is
+enough to restore `mtd2_env.bin` by any of the methods above.
 
-> ⚠️ После отката Debian-загрузка пропадёт: в env снова будет
-> `rootfs_loc=nand`. Чтобы вернуться на Debian — повторить §9.3 (ядро в
-> `kernel2` при этом уже на месте, если вы его не перезаписывали).
+> ⚠️ After the rollback the Debian boot is gone: the env will again contain
+> `rootfs_loc=nand`. To return to Debian — repeat §9.3 (the kernel in
+> `kernel2` is already in place, unless you overwrote it).
 
 ---
 
 ## 12. Troubleshooting
 
-| Симптом | Причина / решение |
+| Symptom | Cause / solution |
 |---------|-------------------|
-| `bootm` → `ERROR: out of memory` | образ грузится в файл в ramfs (~10 МБ malloc). Грузить из NAND (`/dev/nand0.kernel*.bb`) или из Linux |
-| `tftp` большого файла → `out of memory` | то же: ramfs мал. Писать сразу в раздел (`update -t kernel2 …`) |
-| `dhcp` печатает `T T T` | нет ответа/не тот порт. Ctrl+C, `switch init`, проверить `phy stat`, переставить кабель в другой LAN-порт |
-| `warning: No MAC address set…`, затем `tftp failed: Network is down` | не выполнен `dhcp` или не задан `eth0.ethaddr`. Порядок: `ethact eth0` → `eth0.ethaddr=…` → `dhcp` (§8) |
-| `addpart … cannot create : File exists` | раздел с таким именем уже создан в ramfs; возьмите другое имя (например `envtest2`). `rm -r` в barebox не поддерживается — только `rm`/`rmdir` |
-| Link up, но ping не идёт | пакеты не проходят через AR8328 (`gemac_stats` → `tx- carrier sense errors`). Порт не тот: нужен `eth0`/PHY4 |
-| `Rx pkt not on expected port` | DHCP-ответ пришёл на другой порт свитча; это сообщение не фатально, адрес выдаётся |
-| Плата перезагружается через ~15 с в barebox | не сброшен MCU-watchdog и не включён вентилятор: `mw 0x904700D0 0x010000A0` + команды PWM выше (§9.4) |
-| Debian ребутится через ~60 с после старта ядра | не кормится MCU-watchdog: нет `nas-watchdog`/`rc.local` или слишком медленная загрузка (§9.4) |
-| Debian ребутится через ~15 с после старта userspace | открыт SoC WDT, но его никто не пингует: проверьте `pgrep -a watchdog`, `systemctl status nas-watchdog` |
-| В журнале каждые 5 с `Device or resource busy` для `/dev/watchdog` | `/dev/watchdog` уже держит `/usr/sbin/watchdog`; безвредно, лечится `tools/postinstall.sh` (§10.1) |
-| `fancontrol.service` всегда `inactive` | в образе нет `/etc/fancontrol` — условие юнита не выполняется. Вентилятор работает от PWM; `postinstall.sh` маскирует юнит (§9.4, §10.1) |
-| Сильно греется в barebox | вентилятор не включён (см. §9.4) |
-| Debian паникует `VFS: Unable to mount root fs` | неверный `root=` (`/dev/sda`, не `sda1`/`sda2`/`mmcblk0`) или не тот `uImage`. Ядро при этом висит (`PANIC_TIMEOUT=0`), через ~60 с плату передёргивает MCU и она возвращается в barebox |
-| Плата висит после паники, кнопки питания нет под рукой | по serial: `BREAK` (picocom: `Ctrl-A Ctrl-B`), затем `b` — SysRq-reboot |
-| `dd: fsync failed for /dev/mtd2: Invalid argument` | нормально для MTD: запись выполняется, проверяйте чтением (§4.5, §11) |
-| Debian паникует `Requested init` | уберите/проверьте `init=/etc/preinit` (в образе файл есть) |
-| SD видна как `sda`, а не `mmcblk0` | так и должно быть: слот MicroSD подключён по USB3 |
-| Не хватает места на `/` | не сделан `resize2fs` (§5.2) |
+| `bootm` → `ERROR: out of memory` | the image is loaded into a file in ramfs (~10 MB malloc). Boot from NAND (`/dev/nand0.kernel*.bb`) or from Linux |
+| `tftp` of a large file → `out of memory` | same: the ramfs is small. Write straight to the partition (`update -t kernel2 …`) |
+| `dhcp` prints `T T T` | no reply / wrong port. Ctrl+C, `switch init`, check `phy stat`, move the cable to another LAN port |
+| `warning: No MAC address set…`, then `tftp failed: Network is down` | `dhcp` was not run or `eth0.ethaddr` was not set. Order: `ethact eth0` → `eth0.ethaddr=…` → `dhcp` (§8) |
+| `addpart … cannot create : File exists` | a partition with that name already exists in ramfs; take another name (e.g. `envtest2`). `rm -r` is not supported in barebox — only `rm`/`rmdir` |
+| Link up, but ping does not work | packets do not pass through the AR8328 (`gemac_stats` → `tx- carrier sense errors`). Wrong port: you need `eth0`/PHY4 |
+| `Rx pkt not on expected port` | the DHCP reply arrived on another switch port; this message is not fatal, the address is assigned |
+| The board reboots ~15 s into barebox | the MCU watchdog has not been reset and the fan is off: `mw 0x904700D0 0x010000A0` + the PWM commands above (§9.4) |
+| Debian reboots ~60 s after the kernel starts | the MCU watchdog is not fed: no `nas-watchdog`/`rc.local`, or the boot is too slow (§9.4) |
+| Debian reboots ~15 s after userspace starts | the SoC WDT is open but nobody pings it: check `pgrep -a watchdog`, `systemctl status nas-watchdog` |
+| `Device or resource busy` for `/dev/watchdog` every 5 s in the journal | `/dev/watchdog` is already held by `/usr/sbin/watchdog`; harmless, fixed by `tools/postinstall.sh` (§10.1) |
+| `fancontrol.service` is always `inactive` | the image has no `/etc/fancontrol` — the unit condition fails. The fan runs from the PWM; `postinstall.sh` masks the unit (§9.4, §10.1) |
+| Gets very hot in barebox | the fan is not enabled (see §9.4) |
+| Debian panics with `VFS: Unable to mount root fs` | wrong `root=` (`/dev/sda`, not `sda1`/`sda2`/`mmcblk0`) or the wrong `uImage`. The kernel then hangs (`PANIC_TIMEOUT=0`); after ~60 s the MCU power-cycles the board and it returns to barebox |
+| The board hangs after a panic, no power button at hand | over serial: `BREAK` (picocom: `Ctrl-A Ctrl-B`), then `b` — SysRq reboot |
+| `dd: fsync failed for /dev/mtd2: Invalid argument` | normal for MTD: the write happens, verify by reading back ([STOCK_BACKUP.md](STOCK_BACKUP.md), §11) |
+| Debian panics with `Requested init` | remove/check `init=/etc/preinit` (the file is present in the image) |
+| The SD shows up as `sda`, not `mmcblk0` | that is expected: the MicroSD slot is connected via USB3 |
+| Not enough space on `/` | `resize2fs` was not done (§5.2) |
 
-Полезные команды barebox:
+Useful barebox commands:
 
 ```text
-help                 список команд
+help                 list of commands
 ls / cat / printenv
-phy stat             состояние PHY
-gemac_stats eth0     статистика MAC
-switch init          инициализация AR8328
-crc32 -f FILE        CRC файла/раздела
-md / mw              чтение/запись регистров
-update -t …          прошивка разделов
+phy stat             PHY status
+gemac_stats eth0     MAC statistics
+switch init          AR8328 initialization
+crc32 -f FILE        CRC of a file/partition
+md / mw              register read/write
+update -t …          flashing partitions
 ```
 
 ---
@@ -975,9 +940,9 @@ See **[DISASSEMBLY.md](DISASSEMBLY.md)** (English; photos in **[images/](images/
 
 ---
 
-## Приложение A. Переменные env
+## Appendix A. env variables
 
-Штатные значения с нашего устройства (из дампа `mtd2_env.bin`):
+Stock values from our device (from the `mtd2_env.bin` dump):
 
 ```text
 ip=dhcp
@@ -1008,7 +973,7 @@ eth2addr=5C:F4:AB:64:B7:CB
 serial_number=S150Z29005267
 ```
 
-Что меняется для Debian (§9.3) — построчно:
+What changes for Debian (§9.3) — line by line:
 
 ```diff
 -eth0.serverip=192.168.1.70
@@ -1022,60 +987,59 @@ serial_number=S150Z29005267
 +bootargs="console=ttyS0,115200n8 init=/etc/preinit "
 ```
 
-и одна строка в `/env/bin/boot`:
+and one line in `/env/bin/boot`:
 
 ```diff
 -	bootargs="$bootargs root=/dev/sda2 rootfstype=$rootfs_type rw noinitrd"
 +	bootargs="$bootargs root=/dev/sda rootfstype=$rootfs_type rootwait rw noinitrd"
 ```
 
-Логика `/env/bin/boot` (кратко):
+The logic of `/env/bin/boot` (briefly):
 
 - `kernel_loc=nand` → `kdev=/dev/nand0.kernel${curr_bootfrom}.bb`
-- `kernel_loc=tftp` → скачать `$kernelimage` в `/dev/ram0.kernel`
+- `kernel_loc=tftp` → download `$kernelimage` into `/dev/ram0.kernel`
 - `rootfs_loc=nand` + `rootfs_type=ubifs` → `root=ubi0:rootfs ubi.mtd=$rootfs_mtdblock,2048`
 - `rootfs_loc=sata` → `root=/dev/sda rootfstype=$rootfs_type rootwait rw noinitrd`
-- после неудачи `bootm` — переключение `curr_bootfrom` 1↔2 и повтор (при панике
-  ядра этого не происходит)
-- перед `bootm` — вентилятор/PWM/watchdog (см. §9.4)
+- after a failed `bootm` — `curr_bootfrom` is switched 1↔2 and the boot is
+  retried (a kernel panic does not trigger this)
+- before `bootm` — fan/PWM/watchdog (see §9.4)
 
 ---
 
-## Приложение B. Как снимался дамп
+## Appendix B. Flash dump (moved)
 
-- Штатная прошивка слота 2 загружена с NAND (`/firmware/mnt/nand` — UBI rootfs2).
-- SD смонтирована как `/dev/sda` в `/e-data/<uuid>`.
-- Дампы: `dd` для `/dev/mtd0…2`, `nanddump --bb=dumpbad` для `/dev/mtd3…8`.
-- Файлы: 257 МБ, 9 штук + `md5sums.txt`, все md5 совпали (таблица §4.4).
-- Копия хранится вне NAS (на ноутбуке), в репозиторий бинарные дампы не кладутся.
+The former sections 4.1–4.5 (taking a flash backup: `dd`/`nanddump`
+commands, the md5 table, restore steps) and the notes on how the dump was
+taken now live in **[STOCK_BACKUP.md](STOCK_BACKUP.md)** — optional/archival,
+not part of the Debian installation.
 
 ---
 
-## Приложение C. Расхождения с исходными заметками автора
+## Appendix C. Differences from the author's original notes
 
-Заметки из архива автора (`README.txt`) написаны для более старого образа.
-Наши `README.md` и это руководство уже учитывают всё перечисленное; таблица —
-чтобы понимать, почему команды отличаются.
+The notes from the author's archive (`README.txt`) were written for an older
+image. Our `README.md` and this guide already account for everything listed;
+the table is here to understand why the commands differ.
 
-| Было в `README.txt` | Фактически |
+| Was in `README.txt` | Actually |
 |-------------|-----------|
-| `root=/dev/sda1`, `tune2fs … /dev/sda1` | в образе нет разделов, система — `/dev/sda` |
-| `root=/dev/mmcblk0p1` | MicroSD на USB3, устройство `/dev/sda` |
-| «нужен initrd» / загрузка ядра + initrd | ядро с встроенным DTB, initrd не нужен |
-| `setenv` / `saveenv` в barebox | `setenv` в этой сборке нет: переменные задаются присваиванием (`eth0.serverip=…`), файлы — `sedit`, сохранение env — `saveenv` (проверено) |
-| «отредактируйте конфиг» без указания чем | в этой сборке есть только `sedit <file>`: **Ctrl-D** — сохранить, **Ctrl-C** — выйти |
-| `nand erase.part barebox`, `nand write … barebox` | **нельзя**: barebox/uloader не трогаем, пишем только `kernel1`/`kernel2` |
-| TFTP-каталог не указан | в openSUSE у atftp это `/srv/tftpboot` |
-| прошивка «`update -t kernel`» | для слота 2: `update -t kernel2 -d nand -m tftp -f uImage` |
-| `bootargs` без `init=` | `init=/etc/preinit` обязателен: в образе есть `/etc/preinit` |
+| `root=/dev/sda1`, `tune2fs … /dev/sda1` | the image has no partitions, the system is `/dev/sda` |
+| `root=/dev/mmcblk0p1` | MicroSD on USB3, the device is `/dev/sda` |
+| "an initrd is needed" / booting kernel + initrd | kernel with the DTB embedded, no initrd needed |
+| `setenv` / `saveenv` in barebox | there is no `setenv` in this build: variables are set by assignment (`eth0.serverip=…`), files are edited with `sedit`, the env is saved with `saveenv` (verified) |
+| "edit the config" without saying with what | this build only has `sedit <file>`: **Ctrl-D** — save, **Ctrl-C** — exit |
+| `nand erase.part barebox`, `nand write … barebox` | **forbidden**: barebox/uloader are not touched, only `kernel1`/`kernel2` are written |
+| TFTP directory not specified | on openSUSE it is `/srv/tftpboot` for atftp |
+| flashing with "`update -t kernel`" | for slot 2: `update -t kernel2 -d nand -m tftp -f uImage` |
+| `bootargs` without `init=` | `init=/etc/preinit` is mandatory: the image contains `/etc/preinit` |
 
 ---
 
-## Приложение D. `tools/envfs.py` (необязательно)
+## Appendix D. tools/envfs.py (optional)
 
-Env в SPI — это образ файловой системы barebox (`envfs`). Скрипт умеет его
-распаковывать, собирать и показывать содержимое — если удобнее править файлы на
-ноутбуке, а не в `sedit`.
+The env in SPI is an image of a barebox filesystem (`envfs`). The script can
+unpack it, build it and show its contents — handy if editing the files on the
+laptop is more convenient than in `sedit`.
 
 ```sh
 ./tools/envfs.py list    nand-dump/mtd2_env.bin
@@ -1084,61 +1048,63 @@ $EDITOR env/config env/bin/boot
 ./tools/envfs.py build   env/ env.bin --template nand-dump/mtd2_env.bin
 ```
 
-Формат (barebox 2011.06.0 этой платы): заголовок 0x1C байт
-(`0x798fba79`, priority, crc32 записей, длина записей, два поля нуля, crc32
-первых 0x18 байт), дальше записи `{stamp, size, namelen, name, data}` с
-выравниванием по 4 байта. `build` берёт метку `stamp` из шаблона.
+The format (barebox 2011.06.0 of this board): a 0x1C-byte header
+(`0x798fba79`, priority, crc32 of the entries, length of the entries, two
+zero fields, crc32 of the first 0x18 bytes), followed by records
+`{stamp, size, namelen, name, data}` aligned to 4 bytes. `build` takes the
+`stamp` label from the template.
 
-Проверено: образ, собранный этим скриптом, `loadenv` в barebox принимает без
-ошибок CRC, содержимое совпадает с исходным, а после `saveenv /dev/env0` плата
-грузится с новыми настройками.
+Verified: an image assembled by this script is accepted by `loadenv` in
+barebox without CRC errors, the contents match the original, and after
+`saveenv /dev/env0` the board boots with the new settings.
 
-> Обычному пользователю скрипт не нужен: `sedit` + `saveenv` проще и не требует
-> держать ноутбук рядом.
-
----
-
-## Приложение E. Резервное ядро в `kernel1` (не сделано)
-
-Идея: записать то же ядро Debian ещё и в `kernel1` (mtd4), чтобы авто-fallback
-в `/env/bin/boot` (переключение `curr_bootfrom` 1↔2 при неудачном `bootm`)
-грузил рабочее ядро, а не вендорское 3.2.
-
-Почему не сделано в этом заходе:
-
-- `/env/bin/boot` подставляет `root=/dev/sda` независимо от слота, так что
-  загрузка «резервного» ядра пройдёт только при живых env и SD — то есть
-  защищает от порчи `kernel2`, но не от проблем с картой;
-- вендорское ядро в `kernel1` при этом теряется (восстанавливается из дампа
-  `mtd4_kernel1.bin`), то есть плата перестаёт быть «откатываемой в штатную
-  прошивку» без перепрошивки;
-- выигрыш невелик: `kernel2` — тот же файл, что лежит в дампе/архиве.
-
-Если делать: `flash_erase /dev/mtd4 0 0 && nandwrite -a -p /dev/mtd4 uImage`
-из Debian, затем проверить `bootm /dev/nand0.kernel1.bb` вручную и только потом
-полагаться на fallback.
+> An ordinary user does not need this script: `sedit` + `saveenv` is simpler
+> and does not require keeping the laptop nearby.
 
 ---
 
-## Приложение F. Что лежит в репозитории
+## Appendix E. Backup kernel in kernel1 (not done)
 
-| Файл | Назначение |
+The idea: write the same Debian kernel into `kernel1` (mtd4) as well, so that
+the auto-fallback in `/env/bin/boot` (switching `curr_bootfrom` 1↔2 on a
+failed `bootm`) loads a working kernel instead of the vendor 3.2 one.
+
+Why it was not done this time:
+
+- `/env/bin/boot` sets `root=/dev/sda` regardless of the slot, so booting the
+  "backup" kernel only works with a live env and SD — i.e. it protects
+  against a broken `kernel2`, but not against card problems;
+- the vendor kernel in `kernel1` is lost in the process (restorable from the
+  `mtd4_kernel1.bin` dump), i.e. the board stops being "rollback-able to the
+  stock firmware" without reflashing;
+- the benefit is small: `kernel2` is the same file that sits in the
+  dump/archive.
+
+If doing it: `flash_erase /dev/mtd4 0 0 && nandwrite -a -p /dev/mtd4 uImage`
+from Debian, then verify `bootm /dev/nand0.kernel1.bb` manually and only then
+rely on the fallback.
+
+---
+
+## Appendix F. Repository contents
+
+| File | Purpose |
 |------|-----------|
-| `README.md` | краткое описание проекта (английский), быстрый старт, ссылки |
-| `DISASSEMBLY.md` | разборка и UART (English) |
-| `images/` | фотографии к разделу 13 «Разборка корпуса и доступ к UART» |
-| `RELEASE_6.12.md` | образ с ядром 6.12.118 (#9): ссылки, суммы, путь обновления |
-| `SHA256SUMS`, `MD5SUMS` | контрольные суммы ассетов релиза 6.12 |
-| `INSTALL_GUIDE.md` | это руководство |
-| `tools/envfs.py` | разбор/сборка envfs (приложение D) |
-| `tools/postinstall.sh` | необязательные правки после установки (§10.1) |
-| `.gitignore` | образы и дампы (`*.img`, `*.img.gz`, `uImage`, `*.bin`) не коммитятся |
+| `README.md` | short project description (English), quick start, links |
+| `DISASSEMBLY.md` | disassembly and UART (English) |
+| `images/` | photos for section 13 "Disassembly and UART access" |
+| `RELEASE_6.12.md` | image with kernel 6.12.118 (#9): links, sums, upgrade path |
+| `SHA256SUMS`, `MD5SUMS` | checksums of the 6.12 release assets |
+| `INSTALL_GUIDE.md` | this guide |
+| `tools/envfs.py` | envfs parse/build (Appendix D) |
+| `tools/postinstall.sh` | optional post-install fixes (§10.1) |
+| `.gitignore` | images and dumps (`*.img`, `*.img.gz`, `uImage`, `*.bin`) are not committed |
 
 ---
 
-## Источники
+## Sources
 
-- Образы автора: <https://mega.nz/folder/zwIUiaAZ#dWQR1B-A20QjlfZXmADpuQ>
-- Релиз с ядром 6.12.118 (#9) и очищенным образом: <https://github.com/yatotoshka/zyxel_nas520_debian/releases/tag/kernel-6.12.118>
+- Author's images: <https://mega.nz/folder/zwIUiaAZ#dWQR1B-A20QjlfZXmADpuQ>
+- Release with kernel 6.12.118 (#9) and the cleaned image: <https://github.com/yatotoshka/zyxel_nas520_debian/releases/tag/kernel-6.12.118>
 - barebox: <https://www.barebox.org/doc/latest/>
-- mtd-utils (`nanddump`, `nandwrite`, `flash_erase`): пакет `mtd-utils`
+- mtd-utils (`nanddump`, `nandwrite`, `flash_erase`): the `mtd-utils` package

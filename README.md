@@ -5,15 +5,15 @@ The system lives on a microSD card connected over USB3; the kernel is flashed
 into NAND and started by the stock barebox bootloader.
 
 This repository contains the **hardware-verified installation procedure** for
-the community image: NAND backup first, then the kernel in `kernel2`, then the
-SD card as root filesystem.
+the community image: the kernel in `kernel2`, then the SD card as root
+filesystem.
 
 > The full, detailed guide is in **[INSTALL_GUIDE.md](INSTALL_GUIDE.md)**
-> (Russian: flash layout, dumps, TFTP, barebox env, watchdog, fan, rollback,
+> (English: flash layout, TFTP, barebox env, watchdog, fan, rollback,
 > troubleshooting).
 >
 > Upgrade of an installed system to Debian 12 and 13 is covered in
-> **[UPGRADE_GUIDE.md](UPGRADE_GUIDE.md)** (also Russian). The upgrade keeps
+> **[UPGRADE_GUIDE.md](UPGRADE_GUIDE.md)** (English). The upgrade keeps
 > the NAND kernel untouched and changes only the userspace on the SD card.
 >
 > **New image (21.12.2026):** a cleaned image with Linux **6.12.118 (#9)**
@@ -37,7 +37,6 @@ Status (tested on a real NAS520 unless marked ⚠️):
 
 | Item | State |
 |------|-------|
-| Full SPI NOR + NAND dump, md5 verified | ✅ done |
 | Kernel flashed to `kernel2` (mtd6), read back and compared | ✅ done |
 | Debian boots from microSD (`root=/dev/sda`) | ✅ done |
 | barebox env edited (`rootfs_loc=sata`, `root=/dev/sda`, `rootwait`) | ✅ done |
@@ -73,26 +72,23 @@ The image is **ext4 on the whole card**, with no partition table — that is why
 
 ## Quick start
 
-1. **Back up the flash** before writing anything — see
-   [INSTALL_GUIDE.md §4](INSTALL_GUIDE.md#4-обязательно-резервная-копия-флеша).
-   SPI with `dd`, NAND with `nanddump --bb=dumpbad`. Keep the dumps off the NAS.
-2. **Write the image to the microSD** (`dd`/BalenaEtcher/Rufus) and grow the
+1. **Write the image to the microSD** (`dd`/BalenaEtcher/Rufus) and grow the
    filesystem: `e2fsck -f /dev/sdX && resize2fs /dev/sdX`.
    For the 6.12 release: `zstd -dc nas520_6.12.img.zst | sudo dd of=/dev/sdX bs=4M status=progress conv=fsync`
    (its ext4 already spans 58.2 GiB; `resize2fs` only if the card is larger).
-3. **Flash the kernel to NAND** — either from barebox
+2. **Flash the kernel to NAND** — either from barebox
    (`update -t kernel2 -d nand -m tftp -f uImage -c`) or from Linux
    (`flash_erase /dev/mtd6 0 0 && nandwrite -a -p /dev/mtd6 uImage`).
    For the 6.12 release use `uImage-6.12.118-nas520-xz` from Releases
    (rename to `uImage` or pass `-f uImage-6.12.118-nas520-xz`).
-4. **Test once by hand** in barebox, before touching the saved settings:
+3. **Test once by hand** in barebox, before touching the saved settings:
 
    ```text
    bootargs="console=ttyS0,115200n8 init=/etc/preinit root=/dev/sda rootwait rw rootfstype=ext4"
    bootm /dev/nand0.kernel2.bb
    ```
 
-5. **Make it permanent** — edit `/env/config` and `/env/bin/boot` with `sedit`,
+4. **Make it permanent** — edit `/env/config` and `/env/bin/boot` with `sedit`,
    then `saveenv`, `reset`:
 
    ```text
@@ -102,12 +98,19 @@ The image is **ext4 on the whole card**, with no partition table — that is why
    /env/bin/boot:    root=/dev/sda2 → /dev/sda ... rootwait
    ```
 
-Expected kernel command line after step 5:
+Expected kernel command line after step 4:
 
 ```text
 console=ttyS0,115200n8 init=/etc/preinit  ip=dhcp root=/dev/sda \
   rootfstype=ext4 rootwait rw noinitrd mtdparts=… usb3_internal_clk=yes
 ```
+
+> **Optional / legacy:** taking a dump of the original SPI/NAND flash is not
+> required for installation and lives in **[STOCK_BACKUP.md](STOCK_BACKUP.md)**.
+> The stock Zyxel firmware (Linux 3.2.54) is legacy/unsupported and not usable
+> as a working NAS; that document is archival only. Note: the full stock
+> rollback in `INSTALL_GUIDE.md` §11 restores `kernel2` and `env` from your own
+> pre-install dump — if you skip the dump, that rollback is unavailable.
 
 ---
 
@@ -180,9 +183,10 @@ fixes in `/var/lib/nas520-postinstall/applied.log`, and reverts by restoring
 | `README.md` | this file |
 | `DISASSEMBLY.md` | disassembly & UART access guide (English) |
 | `images/` | photos for DISASSEMBLY.md / INSTALL_GUIDE §13 |
-| `INSTALL_GUIDE.md` | complete Russian guide: dumps, flashing, env, rollback |
-| `UPGRADE_GUIDE.md` | Russian guide: bullseye → bookworm → trixie, in place |
+| `INSTALL_GUIDE.md` | complete installation guide (English): flashing, env, rollback |
+| `UPGRADE_GUIDE.md` | guide (English): bullseye → bookworm → trixie, in place |
 | `RELEASE_6.12.md` | cleaned image with kernel 6.12.118 (#9): download, checksums, upgrade path |
+| `STOCK_BACKUP.md` | legacy/optional: dumping the original Zyxel flash (English; stock firmware legacy/unsupported) |
 | `SHA256SUMS`, `MD5SUMS` | checksums of the 6.12 release assets |
 | `tools/bullseye-cleanup.sh` | upgrade helper: removes OMV/PHP/Salt/nginx and the 3.2 kernel (Debian 11 → 12/13; tested on original 6.6 image, not on 6.12 image) |
 | `tools/dist-upgrade.sh` | upgrade helper: unattended release upgrade with logging (same testing status) |

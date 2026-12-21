@@ -54,22 +54,29 @@ to `kernel2` (see below), otherwise the old 6.6 uImage will not match its module
 
 ## Installation
 
-1. Back up the flash — [INSTALL_GUIDE.md §4](https://github.com/yatotoshka/zyxel_nas520_debian/blob/main/INSTALL_GUIDE.md#4-обязательно-резервная-копия-флеша).
-2. Write the SD image to a card **≥ 58.2 GiB**:
+1. Write the SD image to a card **≥ 58.2 GiB**:
    ```sh
    zstd -dc nas520_6.12.img.zst | sudo dd of=/dev/sdX bs=4M status=progress conv=fsync
    sudo e2fsck -f /dev/sdX
    # resize2fs /dev/sdX — only if the card is larger than 58.2 GiB
    ```
-3. Flash the kernel to NAND **`kernel2` (mtd6)** per [INSTALL_GUIDE.md §8](https://github.com/yatotoshka/zyxel_nas520_debian/blob/main/INSTALL_GUIDE.md#8-прошивка-ядра-в-nand):
+2. Flash the kernel to NAND **`kernel2` (mtd6)** per [INSTALL_GUIDE.md §8](https://github.com/yatotoshka/zyxel_nas520_debian/blob/main/INSTALL_GUIDE.md#8-flashing-the-kernel-to-nand):
    the `uImage-6.12.118-nas520-xz` asset (from barebox via TFTP or from Linux
    `flash_erase` + `nandwrite`).
-4. Configure the barebox env per [INSTALL_GUIDE.md §9](https://github.com/yatotoshka/zyxel_nas520_debian/blob/main/INSTALL_GUIDE.md#9-загрузка-debian):
+3. Configure the barebox env per [INSTALL_GUIDE.md §9](https://github.com/yatotoshka/zyxel_nas520_debian/blob/main/INSTALL_GUIDE.md#9-booting-debian):
    `rootfs_loc=sata`, `rootfs_type=ext4`, in `/env/bin/boot` change
    `root=/dev/sda2` to `root=/dev/sda ... rootwait`, then `saveenv; reset`.
    If the env was already fixed before — skip this step.
-5. First boot: login `admin` / `lol`; `machine-id` and SSH host keys are
+4. First boot: login `admin` / `lol`; `machine-id` and SSH host keys are
    generated automatically.
+
+Optional / legacy: dumping the original SPI/NAND flash is not part of the
+installation (the stock Zyxel Linux 3.2.54 firmware is legacy/unsupported and
+not usable as a working NAS); see
+[STOCK_BACKUP.md](https://github.com/yatotoshka/zyxel_nas520_debian/blob/main/STOCK_BACKUP.md)
+if needed for archival purposes. Note: the full stock rollback in
+`INSTALL_GUIDE.md` §11 restores `kernel2` and `env` from your own pre-install
+dump — if you skip the dump, that rollback is unavailable.
 
 ## Upgrade to fresh Debian
 
