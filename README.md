@@ -202,9 +202,6 @@ family, as of 22 December 2026:
 | Hardware monitoring | Vendor UI only | Legacy OMV/Cockpit tools | `nas520_mcu_hwmon`, working `sensors`, Cockpit temperature / PWM / raw fan tach | Fan control, LEDs, buzzer integrated in Desk |
 | Network / services | Vendor SMB/FTP/Web/… | OMV/Samba stack (legacy) | SSH, Cockpit, NFS/CIFS clients, ksmbd module, netfilter/nftables, bridge/VETH/VLAN/bonding, USB Wi-Fi drivers; OMV/Samba removed | Full Zyxel feature set: SMB/FTP/NFS/WebDAV/DLNA/iSCSI/Time Machine, mesh, ad filter, office/media/cloud apps |
 | Updates / support | Legacy, unsupported | Debian 11 `apt`; upstream README links Mega image | Debian 13 `apt`; maintained release with checksums | Signed GitHub releases with A/B fallback |
-| NAS520 (2-bay) | ✅ vendor (legacy) | ✅ original target of that image | ✅ hardware-verified kernel #19 + trixie system (fresh SD image pre-release) | ⚠️ not verified by us; upstream focus is NAS542 |
-| NAS540 (4-bay) | ✅ vendor (legacy) | ⚠️ not verified | ✅ same C2000 hardware/software platform; not separately hardware-tested here | ⚠️ mentioned by upstream (model detection, one NAS540 note); not verified by us |
-| NAS542 (4-bay) | ✅ vendor (legacy) | ⚠️ not verified | ✅ same C2000 hardware/software platform; not separately hardware-tested here | ✅ upstream primary target; runs as daily system on NAS542 |
 | Installation | Stored in NAND | Write SD image, flash kernel, edit barebox env | Same; stock → barebox UART/TFTP steps in Quick start | USB-stick installer under stock firmware; can take over existing Zyxel disks |
 
 Notes:
