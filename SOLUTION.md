@@ -40,7 +40,7 @@ Navigator, **NAS520 Sensors**, and Terminal. PCP is installed and
 
 ![NAS520 Sensors page](images/cockpit_ui_nas520_sensors.png)
 
-The custom page shows values read from the board MCU and PWM controller:
+The custom page (English/Russian, following the Cockpit language) shows values read from the board MCU and PWM controller:
 
 - **Board / CPU temperature** — MCU I2C `0x0a`, register `0x07` (e.g. `38 °C`);
 - **Fan PWM** — PWM4 register `0x9045802C` (`0x5dc` = 30.0% of 5000);

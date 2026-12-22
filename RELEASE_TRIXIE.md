@@ -19,7 +19,7 @@ with Linux **6.12.118 #18** for NAND `kernel2` and all board fixes.
 
 | File | Size | Purpose |
 |---|---|---|
-| `nas520_6.12-trixie.img.zst` | 593 224 282 B (≈566 MiB) | compact 8 GiB ext4 SD image: Debian 13.8 trixie, kernel 6.12 modules, Cockpit + PCP + NAS520 Sensors, hwmon module, Wi-Fi/netfilter/container support, NAND backup tooling; grow with `resize2fs` |
+| `nas520_6.12-trixie.img.zst` | 593 230 990 B (≈566 MiB) | compact 8 GiB ext4 SD image: Debian 13.8 trixie, kernel 6.12 modules, Cockpit + PCP + NAS520 Sensors, hwmon module, Wi-Fi/netfilter/container support, NAND backup tooling; grow with `resize2fs` |
 | `uImage-6.12.118-nas520-full` | 3 276 721 B | kernel 6.12.118 #18 for NAND `kernel2` (load/entry `0x0f008000`) |
 | `SHA256SUMS.trixie`, `MD5SUMS.trixie` | — | checksums of the above assets |
 
@@ -36,7 +36,7 @@ larger card, grow the filesystem with `resize2fs` (see Installation below).
 - **Cockpit 337** with `cockpit-system`, `cockpit-storaged`,
   `cockpit-networkmanager`, `cockpit-navigator`, and **PCP 6.3.8** (`pmcd` +
   `pmlogger` active; metrics history works in Cockpit).
-- **NAS520 Sensors** Cockpit page (`/usr/share/cockpit/nas520/`) with helper
+- **NAS520 Sensors** Cockpit page (`/usr/share/cockpit/nas520/`, UI follows Cockpit language: English/Russian) with helper
   `/usr/local/sbin/nas520-sensors`: MCU temperature, PWM duty, PWM-based RPM
   estimate, raw MCU tachometer, load average and uptime.
 - **hwmon module** `/lib/modules/6.12.118/extra/nas520_mcu_hwmon.ko`
@@ -206,12 +206,12 @@ From barebox, use the `update -t kernel2 ...` command above.
 
 ## Checksums
 
-`nas520_6.12-trixie.img.zst` (593 224 282 B):
-- md5: `39e7ed0ef255461127fa446a8fb8380f`
-- sha256: `21e5758ebec3d1c677e5909af546db0370c0534706f58f6e21f2f37c62672289`
+`nas520_6.12-trixie.img.zst` (593 230 990 B):
+- md5: `7bfd8d02ff3e45ad0c20231ba3047e75`
+- sha256: `f712b694eb37520e05369294838adf9f95569f42627198cd80ee7749ac26dfdf`
 
 Unpacked `nas520_6.12-trixie.img` (8 589 934 592 B):
-- sha256: `074f3cea9974f3b6a226bd8e5629635ab1365208aee5d59c1487c88039f4a754`
+- sha256: `6918ccfe5a119b74e702618278cc4b468887cff9da345935deb66c3166c0cef6`
 
 `uImage-6.12.118-nas520-full` (3 276 721 B):
 - md5: `95492ff2230b62457b882fe6bc8f4a52`

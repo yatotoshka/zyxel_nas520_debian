@@ -16,7 +16,7 @@ The `kernel-6.12.118-trixie` pre-release contains:
 
 | Asset | Size | Purpose |
 |---|---:|---|
-| `nas520_6.12-trixie.img.zst` | 593 224 282 B | 8 GiB ext4 SD image (Debian 13.8 trixie, bootstrapped modules, Cockpit, hwmon, sensor plugin, backups); resize with `resize2fs` to fill the card |
+| `nas520_6.12-trixie.img.zst` | 593 230 990 B | 8 GiB ext4 SD image (Debian 13.8 trixie, bootstrapped modules, Cockpit, hwmon, sensor plugin, backups); resize with `resize2fs` to fill the card |
 | `uImage-6.12.118-nas520-full` | 3 276 721 B | kernel 6.12.118 #18 for NAND `kernel2` |
 | `SHA256SUMS.trixie`, `MD5SUMS.trixie` | — | checksums |
 
