@@ -23,7 +23,7 @@ pre-release; see **[RELEASE_TRIXIE.md](RELEASE_TRIXIE.md)**. The stable
 | Memory | zram0 256 MiB compressed swap (`lzo-rle`) created at boot |
 | Network | `eth0` DHCP via `NetworkManager` (profile `eth0`, `plugins=keyfile`; `/etc/network/interfaces` only `lo`); `systemd-resolved` DNS; `chrony` NTP |
 | Backup | NAND UBI volumes `rescue` (ro) and `backup` (rw); daily `nand-backup.timer`; rootfs tarball and old `mtd3` image kept for rollback |
-| Monitoring | Prometheus Agent 2.53.3 + node_exporter on localhost, remote_write to Grafana Cloud |
+| Monitoring | PCP metrics history only (`pmcd`, `pmlogger`, `pmie`, `pmproxy`); Prometheus/node_exporter removed |
 
 ## Cockpit UI
 
@@ -227,7 +227,7 @@ Rollback material kept on the SD card and host:
 |---|---|
 | Release / kernel | Debian 13.8 (trixie), `uname -r` = `6.12.118`, `uname -v` = `#18 SMP` |
 | `systemctl --failed` | empty |
-| Core services | ssh, NetworkManager, networking, wpa_supplicant, systemd-resolved, chrony, cockpit, pmcd, pmlogger, node_exporter, prometheus, smartmontools, nas-ubi, nas-rtc-sync, watchdog, nas-watchdog — active |
+| Core services | ssh, NetworkManager, networking, wpa_supplicant, systemd-resolved, chrony, cockpit, pmcd, pmlogger, pmie, pmproxy, smartmontools, nas-ubi, nas-rtc-sync, watchdog, nas-watchdog — active |
 | `/proc/config.gz` | present; netfilter/NF_TABLES=y, zram, IKCONFIG, TUN, WireGuard, NFS/CIFS, Wi-Fi stack as described |
 | Firewall / networking | `nft` and `iptables` work; bridge/VETH test devices created and removed; all Wi-Fi USB driver modules load |
 | Wi-Fi / VPN tools | `iw`, `rfkill`, `hostapd`, `wpa_supplicant`, `wireless-regdb`, firmware packages and `wireguard-tools` installed |

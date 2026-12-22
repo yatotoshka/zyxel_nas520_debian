@@ -19,7 +19,7 @@ with Linux **6.12.118 #18** for NAND `kernel2` and all board fixes.
 
 | File | Size | Purpose |
 |---|---|---|
-| `nas520_6.12-trixie.img.zst` | 505 834 212 B (≈482 MiB) | compact 8 GiB ext4 SD image: Debian 13.8 trixie, NetworkManager, wireguard-tools, kernel 6.12 modules, Cockpit + PCP + NAS520 Sensors, hwmon module, Wi-Fi/netfilter/container support, NAND backup tooling; grow with `resize2fs` |
+| `nas520_6.12-trixie.img.zst` | 505 843 753 B (≈482 MiB) | compact 8 GiB ext4 SD image: Debian 13.8 trixie, NetworkManager, wireguard-tools, kernel 6.12 modules, Cockpit + PCP + NAS520 Sensors, hwmon module, Wi-Fi/netfilter/container support, NAND backup tooling; grow with `resize2fs` |
 | `uImage-6.12.118-nas520-full` | 3 276 721 B | kernel 6.12.118 #18 for NAND `kernel2` (load/entry `0x0f008000`) |
 | `SHA256SUMS.trixie`, `MD5SUMS.trixie` | — | checksums of the above assets |
 
@@ -76,8 +76,8 @@ larger card, grow the filesystem with `resize2fs` (see Installation below).
   SSH host keys, `/etc/machine-id` and Cockpit TLS certificates are generated
   on first boot; old host keys, certificates, logs, shell histories, personal
   state, VPN client profiles and Prometheus/Grafana Cloud credentials are
-  **not** present in the image. The shipped `prometheus.yml` only scrapes local
-  `node_exporter`; add your own `remote_write` credentials if needed.
+  **not** present in the image. Prometheus/node_exporter are not installed;
+  metrics use PCP only.
 - Legacy stock leftovers with personal/device identifiers (`oldroot`, old
   `fw` kernel unpack, OMV/Salt pillar, HDD UUID mount directories) were
   removed; `/firmware/sbin` tools needed by the board scripts are kept.
@@ -210,12 +210,12 @@ From barebox, use the `update -t kernel2 ...` command above.
 
 ## Checksums
 
-`nas520_6.12-trixie.img.zst` (505 834 212 B):
-- md5: `4f3fd5918e4b827c9107c04333d06762`
-- sha256: `ddbaa775e8bb3ab30dfd42e65408c1ab65c11a9920df0611c4edce5c3d17cc80`
+`nas520_6.12-trixie.img.zst` (505 843 753 B):
+- md5: `eb7ad7525deca884aa43f153e801761b`
+- sha256: `ec918468ea7b3ea2377e752fb50de5fb12fec993dcdbecca27d72ca638a43b8b`
 
 Unpacked `nas520_6.12-trixie.img` (8 589 934 592 B):
-- sha256: `b6085e43693487da7c8e5d0ec12eb1594f9830d36406febcba615278d984a6ba`
+- sha256: `bf6481afe14de37a16f7652f8e338a9f95ca72ee010fec4919110faca7b1c17f`
 
 `uImage-6.12.118-nas520-full` (3 276 721 B):
 - md5: `95492ff2230b62457b882fe6bc8f4a52`
