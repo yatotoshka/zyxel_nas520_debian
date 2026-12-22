@@ -28,6 +28,11 @@ filesystem.
 >
 > Disassembly and UART access: **[DISASSEMBLY.md](DISASSEMBLY.md)**
 > (English; photos in **[images/](images/)**; see also `INSTALL_GUIDE.md §13`).
+>
+> **Final deployed solution (this unit):** Debian 13.8 (trixie), kernel
+> **6.12.118 #17** in NAND `kernel2`, Cockpit 337 with PCP metrics history and
+> the **NAS520 Sensors** page, hwmon module + `sensors`, zram swap, DHCP,
+> NAND backups and rollback images — see **[SOLUTION.md](SOLUTION.md)**.
 
 ---
 
@@ -217,7 +222,8 @@ fixes in `/var/lib/nas520-postinstall/applied.log`, and reverts by restoring
 |------|---------|
 | `README.md` | this file |
 | `DISASSEMBLY.md` | disassembly & UART access guide (English) |
-| `images/` | photos for DISASSEMBLY.md / INSTALL_GUIDE §13 |
+| `SOLUTION.md` | final deployed solution: Debian 13 trixie, kernel 6.12.118 #17, Cockpit + PCP + NAS520 Sensors, hwmon/`sensors`, zram, NAND backup/rollback |
+| `images/` | photos for DISASSEMBLY.md / INSTALL_GUIDE §13 and Cockpit UI screenshots |
 | `INSTALL_GUIDE.md` | complete installation guide (English): flashing, env, rollback |
 | `UPGRADE_GUIDE.md` | guide (English): bullseye → bookworm → trixie, in place |
 | `RELEASE_6.12.md` | cleaned image with kernel 6.12.118 (#9): download, checksums, upgrade path |

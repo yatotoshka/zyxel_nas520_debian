@@ -1,0 +1,221 @@
+# Zyxel NAS520 — final deployed setup (Debian 13 trixie)
+
+This document describes the final, hardware-tested configuration of our
+Zyxel NAS520. It is a complete working setup: Debian 13 runs from microSD,
+the custom kernel boots from NAND, Cockpit provides the web UI, and the board
+MCU is exposed through a standard hwmon driver.
+
+## At a glance
+
+| Component | Final state |
+|---|---|
+| Hardware | Zyxel NAS520 (Mindspeed/Comcerto C2000, 2× Cortex-A9, 1 GiB RAM, 256 MiB NAND) |
+| Userspace | Debian 13.8 (trixie), OMV/Samba removed, apt-managed packages |
+| Root filesystem | ext4 on the whole microSD card via USB3 (`/dev/sda`, no partitions) |
+| Kernel | Linux 6.12.118 #17, uImage in NAND `kernel2` (mtd3); `kernel1` keeps the 6.6 fallback |
+| Management | Cockpit 337 on `:9090`, PCP 6.3.8 metrics history, custom **NAS520 Sensors** page |
+| Sensors | hwmon module `nas520_mcu_hwmon` → `/sys/class/hwmon/hwmon0`, working `sensors` |
+| Memory | zram0 256 MiB compressed swap (`lzo-rle`) created at boot |
+| Network | `eth0` DHCP via `ifupdown`/`isc-dhcp-client`; `systemd-resolved` DNS; `chrony` NTP |
+| Backup | NAND UBI volumes `rescue` (ro) and `backup` (rw); daily `nand-backup.timer`; rootfs tarball and old `mtd3` image kept for rollback |
+| Monitoring | Prometheus Agent 2.53.3 + node_exporter on localhost, remote_write to Grafana Cloud |
+
+## Cockpit UI
+
+### System overview
+
+![Cockpit overview on Debian 13 trixie](images/cockpit_ui_nas520_main.png)
+
+Cockpit 337 shows `debian-nas running Debian GNU/Linux 13 (trixie)` with the
+standard navigation: Overview, Logs, Storage, Networking, Accounts, Services,
+Navigator, **NAS520 Sensors**, and Terminal. PCP is installed and
+`pmlogger`/`pmcd` provide metrics history from the Overview page.
+
+### NAS520 Sensors
+
+![NAS520 Sensors page](images/cockpit_ui_nas520_sensors.png)
+
+The custom page shows values read from the board MCU and PWM controller:
+
+- **Board / CPU temperature** — MCU I2C `0x0a`, register `0x07` (e.g. `38 °C`);
+- **Fan PWM** — PWM4 register `0x9045802C` (`0x5dc` = 30.0% of 5000);
+- **Fan speed** — PWM-based estimate (`≈ 1200 rpm` at `0x5dc`) and the raw MCU
+  tachometer register (`0x08`, e.g. `0x33`);
+- **Load average / uptime**.
+
+The page refreshes every 5 seconds.
+
+## Kernel and boot
+
+### NAND layout and boot chain
+
+The stock SPI/NAND partitions remain intact; only `kernel2` and the barebox
+environment differ from stock:
+
+| MTD | Size | Name | Purpose |
+|---|---|---|---|
+| `mtd0` | 10 MiB | `config` | board configuration |
+| `mtd1` | 10 MiB | `kernel1` | fallback kernel (6.6) |
+| `mtd2` | 110 MiB | `rootfs1` | rescue rootfs (UBI volume `rescue`, ro) |
+| `mtd3` | 10 MiB | `kernel2` | active Linux 6.12.118 #17 uImage |
+| `mtd4` | 110 MiB | `rootfs2` | local backup volume (UBI volume `backup`, rw) |
+| `mtd5` | 6 MiB | `reserved` | reserved |
+
+The bootloader starts the uImage from `kernel2` with the root filesystem on
+`/dev/sda`. The uImage is built from `zImage` + `zyxel-nas520.dtb` with load
+and entry address `0x0f008000`.
+
+### Kernel 6.12.118 #17
+
+The kernel includes the hardware-verified writable NAND driver port for the
+Comcerto NAND controller, plus the following features enabled for this setup:
+
+| Option | State | Purpose |
+|---|---|---|
+| `CONFIG_ZRAM` | built-in (`y`) | compressed swap in RAM, `lzo-rle` |
+| `CONFIG_IKCONFIG`, `CONFIG_IKCONFIG_PROC` | built-in (`y`) | `/proc/config.gz` on the running board |
+| `CONFIG_TUN` | module (`m`) | userspace VPN tunnels |
+| `CONFIG_WIREGUARD` | module (`m`) | WireGuard VPN kernel support |
+| `CONFIG_NFS_FS` | module (`m`) | NFS client |
+| `CONFIG_CIFS` | module (`m`) | SMB/CIFS client |
+
+The module tree is installed in `/lib/modules/6.12.118`. The additional
+modules load with `modprobe tun`, `modprobe wireguard`, `modprobe nfs`, and
+`modprobe cifs`.
+
+### zram swap
+
+`/etc/rc.local` creates a 256 MiB zram swap device at boot:
+
+```sh
+modprobe zram 2>/dev/null || true
+if [ -e /sys/block/zram0/disksize ]; then
+  echo 256M > /sys/block/zram0/disksize || true
+  mkswap /dev/zram0 >/dev/null 2>&1 || true
+  swapon -p 100 /dev/zram0 2>/dev/null || true
+fi
+```
+
+The running kernel has `CONFIG_ZRAM=y`, so `zram0` is available immediately.
+`swapon --show` reports `/dev/zram0` with priority 100.
+
+## Hardware monitoring: hwmon and Cockpit
+
+### MCU hwmon module
+
+The board MCU is an 8051-compatible controller on I2C bus 0 at address `0x0a`:
+
+| Register | Meaning |
+|---|---|
+| `0x07` | board temperature, whole degrees Celsius |
+| `0x08` | fan tachometer raw register (uncalibrated) |
+
+The out-of-tree module `nas520_mcu_hwmon` registers a read-only hwmon device
+on adapter `i2c-0`:
+
+- `/sys/class/hwmon/hwmon0/name` = `nas520_mcu`
+- `/sys/class/hwmon/hwmon0/temp1_input` — millidegrees Celsius
+- `/sys/class/hwmon/hwmon0/temp1_label` = `Board (MCU)`
+- `/sys/class/hwmon/hwmon0/fan1_input` — raw MCU tachometer byte
+- `/sys/class/hwmon/hwmon0/fan1_label` = `Fan tach raw (MCU 0x08)`
+
+The module is installed in `/lib/modules/6.12.118/extra/nas520_mcu_hwmon.ko`
+and loaded automatically via `/etc/modules-load.d/nas520-mcu-hwmon.conf`
+(with `MODULE_SOFTDEP("pre: i2c_ls1024a")`). `sensors` output:
+
+```text
+nas520_mcu-i2c-0-0a
+Adapter: i2c-ls1024a
+Fan tach raw (MCU 0x08):   51 RPM
+Board (MCU):              +38.0°C
+```
+
+> The MCU `0x08` register is a raw tachometer value; its conversion to RPM is
+> not documented. The label explicitly marks it as raw. The fan PWM is fixed
+> at 30% by the kernel (`nas-pwms`, `0x9045802C = 0x5dc`), which corresponds
+> to roughly 1200 rpm on this unit.
+
+### Cockpit Sensors page
+
+The plugin is installed in `/usr/share/cockpit/nas520/` and appears in the
+Cockpit menu as **NAS520 Sensors**. Its helper
+`/usr/local/sbin/nas520-sensors` prefers `/sys/class/hwmon/hwmon0` for
+temperature and fan tach, reads PWM from `mmiotool -r 0x9045802C`, and returns
+JSON for the web page. If the hwmon module is not loaded, the helper falls
+back to direct I2C reads.
+
+## Debian userspace and services
+
+- **Release:** Debian 13.8 (trixie), upgraded in place from the cleaned
+  Debian 11 image through bookworm; kernel remains in NAND.
+- **Cockpit packages:** `cockpit`, `cockpit-bridge`, `cockpit-ws`,
+  `cockpit-system`, `cockpit-storaged`, `cockpit-networkmanager` (337),
+  `cockpit-navigator`, and `pcp` 6.3.8 (`pmcd` + `pmlogger` active).
+  On Debian 13, Cockpit's metrics history uses the `pcp` package and
+  `python3-pcp` rather than the former `cockpit-pcp` binary package.
+- **SSH access:** `AllowGroups root users`; the `admin` account is in `users`.
+- **DNS:** `/etc/systemd/resolved.conf.d/10-router-dns.conf` sets
+  `DNS=192.168.0.1` and fallback `77.88.8.8`; `/etc/resolv.conf` is the
+  systemd-resolved stub symlink.
+- **NTP:** `chrony` synchronizes time through the router.
+- **Kernel/sysctl settings:** `/etc/sysctl.d/99-ubifs-dirty.conf` sets
+  `vm.dirty_writeback_centisecs = 500` and `vm.dirty_expire_centisecs = 3000`
+  (required for 32-bit UBIFS); `/etc/sysctl.d/99-nas520.conf` carries the
+  network/VM tuning (IPv6 disabled, `vm.swappiness = 1`, TCP buffers).
+- **Smart monitoring:** `smartmontools` runs with a drop-in
+  `TimeoutStartSec=60s` to tolerate slow disk probing at boot.
+- **`/etc/rc.local`:** starts zram, sets LED triggers, and only starts
+  `mdadm --monitor` if `mdmonitor.service` is not already running.
+
+## Storage, backups and rollback
+
+Two UBI volumes in NAND are used for local recovery data:
+
+| Volume | Mount | Mode | Purpose |
+|---|---|---|---|
+| `rescue` | `/srv/nand-rescue` | read-only | emergency rescue rootfs |
+| `backup` | `/srv/nand-backup` | read-write | local configuration backups |
+
+`nas-ubi.service` attaches both volumes at boot. `nand-backup.timer` runs
+`/usr/local/sbin/nand-backup.sh` daily; it stores compressed, mode-0600
+archives under `/srv/nand-backup/backups/` and rotates to keep the two newest
+archives. Each archive contains:
+
+- `/etc` and `/boot` (including the new 6.12 uImage and config);
+- `/usr/local/bin`, `/usr/local/sbin` (including the sensor helper and the
+  backup script);
+- `/usr/share/cockpit/nas520` (the custom Cockpit plugin);
+- `/usr/lib/modules/6.12.118/extra` (the hwmon module);
+- `/root`, `/home/admin` (caches/installers excluded), `/var/spool/cron`.
+
+The restore instructions are in `/srv/nand-backup/README.txt` on the backup
+volume.
+
+Rollback material kept on the SD card and host:
+
+- `/var/backups/rootfs-bullseye-20261222.tar.gz` — full pre-upgrade Debian 11
+  rootfs archive (also copied to the laptop);
+- `/var/backups/mtd3-kernel2-6.12.118-16.bin` — raw `mtd3` dump of the
+  previous kernel #16 (copy in `/srv/tftpboot/` on the build host);
+- `/var/backups/modules-6.12.118-16.tar.xz` — previous module tree;
+- `/srv/tftpboot/uImage-6.12.118-nas520-nand-port` — previous #16 uImage;
+- `kernel1` in NAND still holds the 6.6 fallback kernel;
+- `/root/sources.list.bullseye`, `/root/sources.list.bookworm` and
+  `/root/backports.list.bak-*` preserve the apt source files.
+
+## Verification summary (hardware, 22 Dec 2026)
+
+| Check | Result |
+|---|---|
+| Release / kernel | Debian 13.8 (trixie), `uname -r` = `6.12.118`, `uname -v` = `#17 SMP` |
+| `systemctl --failed` | empty |
+| Core services | ssh, networking, systemd-resolved, chrony, cockpit, pmcd, pmlogger, node_exporter, prometheus, smartmontools, nas-ubi, nas-rtc-sync, watchdog, nas-watchdog — active |
+| `/proc/config.gz` | present; zram, IKCONFIG, TUN, WireGuard, NFS, CIFS as described |
+| zram | `/dev/zram0` 256 MiB swap, priority 100 |
+| hwmon / `sensors` | `hwmon0` = `nas520_mcu`, temperature and raw fan tach visible |
+| Cockpit | HTTP 200 on `:9090`; overview and **NAS520 Sensors** pages shown in the screenshots above |
+| PCP | `pmcd` and `pmlogger` active; `pminfo -f kernel.all.load` returns data |
+| Network / DNS / time | `eth0` has DHCP address; `getent hosts deb.debian.org` resolves; chrony synchronized |
+| NAND / UBI | `/srv/nand-backup` (rw) and `/srv/nand-rescue` (ro) mounted; `/proc/mcu_wdt` = 1 |
+| Hardware | MCU temperature `0x26`/`0x27` (38–39 °C), PWM `0x5dc` (30%), `/data` mounted |
+| Backups | NAND archive contains uImage, config, hwmon module, plugin and helper |
