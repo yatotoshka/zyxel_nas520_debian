@@ -33,6 +33,12 @@ filesystem.
 > **6.12.118 #17** in NAND `kernel2`, Cockpit 337 with PCP metrics history and
 > the **NAS520 Sensors** page, hwmon module + `sensors`, zram swap, DHCP,
 > NAND backups and rollback images — see **[SOLUTION.md](SOLUTION.md)**.
+>
+> **Debian 13 trixie release artifact:** compact 8 GiB SD image
+> `nas520_6.12-trixie.img.zst` + kernel `uImage-6.12.118-nas520-zram-vpn` in
+> the new [`kernel-6.12.118-trixie`](https://github.com/yatotoshka/zyxel_nas520_debian/releases/tag/kernel-6.12.118-trixie)
+> pre-release — see **[RELEASE_TRIXIE.md](RELEASE_TRIXIE.md)**. The older
+> stable release `kernel-6.12.118` (#9) and its checksums remain unchanged.
 
 ---
 
@@ -223,6 +229,8 @@ fixes in `/var/lib/nas520-postinstall/applied.log`, and reverts by restoring
 | `README.md` | this file |
 | `DISASSEMBLY.md` | disassembly & UART access guide (English) |
 | `SOLUTION.md` | final deployed solution: Debian 13 trixie, kernel 6.12.118 #17, Cockpit + PCP + NAS520 Sensors, hwmon/`sensors`, zram, NAND backup/rollback |
+| `RELEASE_TRIXIE.md` | Debian 13 trixie image + kernel 6.12.118 #17 release artifact (pre-release `kernel-6.12.118-trixie`) |
+| `SHA256SUMS.trixie`, `MD5SUMS.trixie` | checksums of the trixie release assets |
 | `images/` | photos for DISASSEMBLY.md / INSTALL_GUIDE §13 and Cockpit UI screenshots |
 | `INSTALL_GUIDE.md` | complete installation guide (English): flashing, env, rollback |
 | `UPGRADE_GUIDE.md` | guide (English): bullseye → bookworm → trixie, in place |
