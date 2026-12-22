@@ -25,32 +25,111 @@ NAS520. The freshly written SD image is published as a pre-release until its
 first boot from a new card is verified on hardware. The older stable
 `kernel-6.12.118` (#9) release remains available on GitHub Releases.
 
-## Quick start
+## Quick start: from stock Zyxel firmware
 
-1. **Write the image to a microSD card** (≥ 8 GiB, 16+ GiB recommended) and
-   grow it:
+This is the **first installation** path for a NAS520 still running the stock
+Zyxel firmware. You need:
+
+- a **3.3 V USB-UART adapter** (115200 8N1, GND/TX/RX) — see
+  [DISASSEMBLY.md](DISASSEMBLY.md);
+- a microSD card (≥ 8 GiB, 16+ GiB recommended);
+- an Ethernet cable from the NAS to your laptop (or a reachable router) and
+  a **TFTP server** on the laptop/network;
+- the release assets `nas520_6.12-trixie.img.zst` and
+  `uImage-6.12.118-nas520-zram-vpn`.
+
+You do **not** boot the stock Linux or use its SSH shell. On power-on the
+stock bootloader (barebox) is interrupted over UART, and the kernel and
+barebox environment are configured from its console.
+
+1. **Write and grow the SD image** (on your computer):
    ```sh
    zstd -dc nas520_6.12-trixie.img.zst | sudo dd of=/dev/sdX bs=4M status=progress conv=fsync
    sudo e2fsck -f /dev/sdX
    sudo resize2fs /dev/sdX
    ```
-   The image has no partition table; the root device is the whole card
-   (`/dev/sda` on the NAS).
-2. **Flash the kernel** to NAND `kernel2` (`/dev/mtd3` under Linux 6.12; use
-   the partition named `kernel2` in `/proc/mtd`):
+   Put the card into the NAS. The image has no partition table; the root
+   device is the whole card (`/dev/sda` on the NAS).
+
+2. **Serve the kernel over TFTP** on the laptop (example for openSUSE; any
+   TFTP server works):
    ```sh
-   MTD=$(awk '$4 ~ /"kernel2"/ {gsub(":","",$1); sub("mtd","",$1); print $1; exit}' /proc/mtd)
-   sudo flash_erase /dev/mtd$MTD 0 0
-   sudo nandwrite -p /dev/mtd$MTD uImage-6.12.118-nas520-zram-vpn
+   sudo zypper in atftp
+   sudo mkdir -p /srv/tftpboot
+   sudo cp uImage-6.12.118-nas520-zram-vpn /srv/tftpboot/
+   sudo systemctl enable --now atftpd.socket
    ```
-   From barebox use `/dev/nand0.kernel2.bb`. `kernel1` keeps the 6.6 fallback.
-3. **Barebox environment** (if not already configured): set `rootfs_loc=sata`
-   and `rootfs_type=ext4` in `/env/config`; in `/env/bin/boot` use
-   `root=/dev/sda rootfstype=ext4 rootwait rw noinitrd` with
-   `console=ttyS0,115200n8` and `init=/etc/preinit`; then `saveenv; reset`.
-4. **First boot:** login `admin` / `lol`; SSH host keys, `/etc/machine-id` and
-   the Cockpit certificate are generated automatically. Open
-   `https://<nas-ip>:9090`.
+   Note the laptop IP address (example: `192.168.1.10`).
+
+3. **Enter the barebox console.** Connect UART (115200 8N1), power on the NAS
+   and press a key during the 3-second `autoboot_timeout` to stop at the
+   `Barebox-C2K >/` prompt.
+
+4. **Flash the kernel to NAND `kernel2` from barebox.**
+   First set the TFTP server address in `/env/config` (`sedit /env/config`,
+   change `eth0.serverip=<laptop-ip>`, save with Ctrl-D), then:
+   ```text
+   Barebox-C2K >/ ethact eth0
+   Barebox-C2K >/ eth0.ethaddr=<NAS-LAN-MAC>
+   Barebox-C2K >/ eth0.serverip=<laptop-ip>
+   Barebox-C2K >/ dhcp
+   Barebox-C2K >/ ping <laptop-ip>
+   Barebox-C2K >/ update -t kernel2 -d nand -m tftp -f uImage-6.12.118-nas520-zram-vpn -c
+   ```
+   Use the MAC address printed on the NAS label/stock environment.
+   `eth0` is the LAN port that works in barebox (`eth0`/PHY4); if the link
+   does not come up, run `switch init` and check `phy stat`. Only `kernel2`
+   is written; `kernel1` keeps the 6.6 fallback.
+
+5. **Test Debian boot manually before changing the saved environment:**
+   ```text
+   Barebox-C2K >/ bootargs="console=ttyS0,115200n8 init=/etc/preinit root=/dev/sda rootwait rw rootfstype=ext4"
+   Barebox-C2K >/ bootm /dev/nand0.kernel2.bb
+   ```
+   Debian should start from the SD card and eventually show a login prompt on
+   UART (and obtain an IP via DHCP on `eth0`). If `bootm` returns an error,
+   barebox's boot script falls back to `kernel1`; if the kernel starts and
+   panics, inspect the UART log before continuing.
+
+6. **Make the SD boot persistent** — edit the barebox environment with the
+   built-in editor (`sedit`; Ctrl-D saves):
+   - `/env/config`: set `rootfs_loc=sata`, `rootfs_type=ext4` (and keep
+     `eth0.serverip=<laptop-ip>` if you use TFTP);
+   - `/env/bin/boot`: replace `root=/dev/sda2` with
+     `root=/dev/sda ... rootwait` (keep `console=ttyS0,115200n8` and
+     `init=/etc/preinit`);
+   - optionally remove `pcie_gen1_only=yes` and the `mac_addr=...` line from
+     `bootargs` (they were needed only by the vendor 3.2 kernel);
+   - check with `cat /env/config`, `cat /env/bin/boot`, then:
+     ```text
+     Barebox-C2K >/ saveenv
+     Barebox-C2K >/ reset
+     ```
+   After `saveenv` the saved environment points to the SD card; the stock
+   Zyxel firmware in NAND will no longer boot by default. Keep a copy of the
+   original env/NAND dump if you need a full stock restore; `kernel1` still
+   holds the 6.6 fallback.
+
+7. **First boot:** login `admin` / `lol`; SSH host keys, `/etc/machine-id`
+   and the Cockpit certificate are created automatically. Find the DHCP
+   address in the router or over UART (`ip -br addr show eth0`), open
+   `https://<nas-ip>:9090`, and check `sensors`. If your router is not
+   `192.168.0.1`, update `/etc/systemd/resolved.conf.d/10-router-dns.conf`.
+
+## Updating from an already-installed Linux/Debian
+
+The `/dev/mtdX` command is **only** for updating the kernel when the NAS is
+already running Linux/Debian with `mtd-utils` and the SD boot environment is
+already configured. Resolve the partition by name (in Linux 6.12 `kernel2` is
+`/dev/mtd3`, in older 6.6 docs it was `/dev/mtd6` — never rely on the number):
+
+```sh
+MTD=$(awk '$4 ~ /"kernel2"/ {gsub(":","",$1); sub("mtd","",$1); print $1; exit}' /proc/mtd)
+sudo flash_erase /dev/mtd$MTD 0 0
+sudo nandwrite -p /dev/mtd$MTD uImage-6.12.118-nas520-zram-vpn
+```
+
+From barebox, use the `update -t kernel2 ...` command from step 4 above.
 
 Detailed steps, asset checksums and recovery notes are in
 [RELEASE_TRIXIE.md](RELEASE_TRIXIE.md).

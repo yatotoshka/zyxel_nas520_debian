@@ -87,42 +87,96 @@ for the fallback.
 
 ## Installation
 
-1. **Write the image to a microSD card (≥ 8 GiB, 16+ GiB recommended):**
+### From stock Zyxel firmware (first installation)
+
+The first installation is done from the **barebox console over UART**
+(3.3 V USB-UART, 115200 8N1); you do not need to boot the stock Linux or log
+into it. You need a microSD card, a TFTP server on your laptop/network and the
+two release assets.
+
+1. **Write and grow the SD image** (on your computer):
    ```sh
    zstd -dc nas520_6.12-trixie.img.zst | sudo dd of=/dev/sdX bs=4M status=progress conv=fsync
    sudo e2fsck -f /dev/sdX
    sudo resize2fs /dev/sdX
    ```
-   `resize2fs` grows the ext4 filesystem to the card size. The image has no
-   partition table; the root device is the whole card (`/dev/sda` on the NAS).
-2. **Flash the kernel to NAND `kernel2`.** From Linux 6.12 `kernel2` is
-   `/dev/mtd3`; resolve it by name to avoid mistakes:
+   Insert the card into the NAS. The image has no partition table; the root
+   device is the whole card (`/dev/sda` on the NAS).
+2. **Serve the kernel over TFTP** (example for openSUSE; any TFTP server
+   works):
    ```sh
-   MTD=$(awk '$4 ~ /"kernel2"/ {gsub(":","",$1); sub("mtd","",$1); print $1; exit}' /proc/mtd)
-   sudo flash_erase /dev/mtd$MTD 0 0
-   sudo nandwrite -p /dev/mtd$MTD uImage-6.12.118-nas520-zram-vpn
+   sudo zypper in atftp
+   sudo mkdir -p /srv/tftpboot
+   sudo cp uImage-6.12.118-nas520-zram-vpn /srv/tftpboot/
+   sudo systemctl enable --now atftpd.socket
    ```
-   From barebox use `/dev/nand0.kernel2.bb` (or `update -t kernel2 ...`).
-   Do not touch `config`, `kernel1`, `rootfs1`, `rootfs2` or `reserved`;
-   `kernel1` keeps the 6.6 fallback kernel.
-3. **Barebox environment** (only if it was not configured before). Connect
-   UART per [DISASSEMBLY.md](https://github.com/yatotoshka/zyxel_nas520_debian/blob/main/DISASSEMBLY.md),
-   then in barebox:
-   - `/env/config`: set `rootfs_loc=sata` and `rootfs_type=ext4`;
-   - `/env/bin/boot`: replace `root=/dev/sda2` with
-     `root=/dev/sda rootfstype=ext4 rootwait rw noinitrd` (keep
-     `console=ttyS0,115200n8` and `init=/etc/preinit`);
-   - `saveenv` then `reset`.
-
-   The effective command line starts with:
+   Note the laptop IP address (for example `192.168.1.10`), connect the NAS
+   LAN port (`eth0`/PHY4 in barebox) to the laptop/router.
+3. **Enter barebox:** connect UART (GND/TX/RX, 115200 8N1; see
+   [DISASSEMBLY.md](https://github.com/yatotoshka/zyxel_nas520_debian/blob/main/DISASSEMBLY.md)),
+   power on the NAS and press a key during the 3-second `autoboot_timeout`
+   to stop at the `Barebox-C2K >/` prompt.
+4. **Flash NAND `kernel2` from barebox:** first set the TFTP server in
+   `/env/config` (`sedit /env/config`, `eth0.serverip=<laptop-ip>`, save with
+   Ctrl-D), then:
    ```text
-   console=ttyS0,115200n8 clk_ignore_unused init=/etc/preinit ip=none
-   root=/dev/sda rootfstype=ext4 rootwait rw noinitrd
+   Barebox-C2K >/ ethact eth0
+   Barebox-C2K >/ eth0.ethaddr=<NAS-LAN-MAC>
+   Barebox-C2K >/ eth0.serverip=<laptop-ip>
+   Barebox-C2K >/ dhcp
+   Barebox-C2K >/ ping <laptop-ip>
+   Barebox-C2K >/ update -t kernel2 -d nand -m tftp -f uImage-6.12.118-nas520-zram-vpn -c
    ```
-4. **First boot:** login `admin` / `lol`; SSH host keys, machine-id and Cockpit
-   certificate are created automatically. Run `apt-get update` if you need
-   packages (apt lists/caches are intentionally empty). Open
-   `https://<nas-ip>:9090` — **NAS520 Sensors** is in the Cockpit menu.
+   Use the MAC address from the NAS label/stock environment. If the link does
+   not come up, run `switch init` and check `phy stat`. Only `kernel2` is
+   written; `config`, `kernel1`, `rootfs1`, `rootfs2` and `reserved` are not
+   touched; `kernel1` keeps the 6.6 fallback kernel.
+5. **Test the first boot manually before saving a new environment:**
+   ```text
+   Barebox-C2K >/ bootargs="console=ttyS0,115200n8 init=/etc/preinit root=/dev/sda rootwait rw rootfstype=ext4"
+   Barebox-C2K >/ bootm /dev/nand0.kernel2.bb
+   ```
+   Debian should start from the SD card and show a login prompt on UART. If
+   `bootm` returns an error, barebox falls back to `kernel1`; if the kernel
+   panics, inspect the UART log before changing the environment.
+6. **Make the SD boot persistent** with `sedit` (Ctrl-D saves):
+   - `/env/config`: set `rootfs_loc=sata`, `rootfs_type=ext4` (and keep
+     `eth0.serverip=<laptop-ip>` if you use TFTP);
+   - `/env/bin/boot`: replace `root=/dev/sda2` with
+     `root=/dev/sda ... rootwait` (keep `console=ttyS0,115200n8` and
+     `init=/etc/preinit`);
+   - optionally remove `pcie_gen1_only=yes` and the `mac_addr=...` line from
+     `bootargs` (vendor 3.2-only parameters);
+   - `cat /env/config`, `cat /env/bin/boot`, then:
+     ```text
+     Barebox-C2K >/ saveenv
+     Barebox-C2K >/ reset
+     ```
+   After `saveenv`, the saved environment points to SD and the stock Zyxel
+   firmware in NAND will no longer boot by default. Keep a copy of the
+   original env/NAND dump if a full stock restore is needed; `kernel1` still
+   holds the 6.6 fallback.
+7. **First boot:** login `admin` / `lol`; SSH host keys, machine-id and the
+   Cockpit certificate are created automatically. Find the DHCP address in
+   the router or over UART (`ip -br addr show eth0`), open
+   `https://<nas-ip>:9090`, run `sensors`, and run `apt-get update` if you
+   need packages (apt lists/caches are intentionally empty). If your router
+   is not `192.168.0.1`, edit
+   `/etc/systemd/resolved.conf.d/10-router-dns.conf`.
+
+### Updating from an already-installed Linux/Debian
+
+The `/dev/mtdX` path is **only** for updating the kernel when the NAS is
+already running Linux/Debian with `mtd-utils` and the SD environment is
+already configured. Resolve the partition by name (under Linux 6.12
+`kernel2` is `/dev/mtd3`, in older 6.6 docs it was `/dev/mtd6`; do not hardcode
+the number):
+```sh
+MTD=$(awk '$4 ~ /"kernel2"/ {gsub(":","",$1); sub("mtd","",$1); print $1; exit}' /proc/mtd)
+sudo flash_erase /dev/mtd$MTD 0 0
+sudo nandwrite -p /dev/mtd$MTD uImage-6.12.118-nas520-zram-vpn
+```
+From barebox, use the `update -t kernel2 ...` command above.
 
 ## Recovery
 
