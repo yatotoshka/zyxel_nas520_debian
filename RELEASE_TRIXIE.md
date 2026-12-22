@@ -1,12 +1,13 @@
-# NAS520 image: Debian 13 (trixie) + kernel 6.12.118 (#18)
+# NAS520 image: Debian 13 (trixie) + kernel 6.12.118 (#19)
 
 Cleaned microSD image and matching kernel for Zyxel NAS520 (Comcerto C2000).
 The image is built from the hardware-verified Debian 13.8 (trixie) system
 described in [SOLUTION.md](https://github.com/yatotoshka/zyxel_nas520_debian/blob/main/SOLUTION.md),
-with Linux **6.12.118 #18** for NAND `kernel2` and all board fixes.
+with Linux **6.12.118 #19** for NAND `kernel2` and all board fixes.
 
-> **Testing status:** kernel 6.12.118 #18 is hardware-verified on the NAS520
-> (boot, NAND, networking, zram, hwmon/`sensors`, Cockpit/PCP, NAND backups).
+> **Testing status:** kernel 6.12.118 #19 is hardware-verified on the NAS520
+> (boot, NAND, networking, zram, hwmon/`sensors`, Cockpit/PCP, NAND backups,
+> USB-serial CP210x, clean boot without HDDs, persistent logs on SD).
 > The userspace image is assembled from the hardware-verified Debian 13.8
 > rootfs, sanitized, and checked with `e2fsck -f -y`; **first boot of the
 > freshly written image from a new SD card has not been verified on hardware
@@ -19,8 +20,8 @@ with Linux **6.12.118 #18** for NAND `kernel2` and all board fixes.
 
 | File | Size | Purpose |
 |---|---|---|
-| `nas520_6.12-trixie.img.zst` | 509 220 521 B (≈486 MiB) | compact 8 GiB ext4 SD image: Debian 13.8 trixie, NetworkManager, wireguard-tools, kernel 6.12 modules, Cockpit 375 + PCP + NAS520 Sensors, hwmon module, Wi-Fi/netfilter/container support, NAND backup tooling, optional archive-backup units; grow with `resize2fs` |
-| `uImage-6.12.118-nas520-full` | 3 276 721 B | kernel 6.12.118 #18 for NAND `kernel2` (load/entry `0x0f008000`) |
+| `nas520_6.12-trixie.img.zst` | 510 085 746 B (≈486 MiB) | compact 8 GiB ext4 SD image: Debian 13.8 trixie, NetworkManager, wireguard-tools, kernel #19 modules (USB serial incl. CP210x), Cockpit 375 + PCP + NAS520 Sensors, hwmon module, Transmission, persistent logs, Wi-Fi/netfilter/container support, NAND backup tooling, optional archive-backup units; grow with `resize2fs` |
+| `uImage-6.12.118-nas520-full` | 3 280 153 B | kernel 6.12.118 #19 for NAND `kernel2` (load/entry `0x0f008000`) |
 | `SHA256SUMS.trixie`, `MD5SUMS.trixie` | — | checksums of the above assets |
 
 The compressed image expands to an 8 GiB raw ext4 filesystem with **no
@@ -62,14 +63,36 @@ larger card, grow the filesystem with `resize2fs` (see Installation below).
   `systemd-resolved` DNS drop-in at `/etc/systemd/resolved.conf.d/10-router-dns.conf`
   (`DNS=192.168.0.1`, fallback `77.88.8.8` — edit this file if your router uses
   another LAN address); `chrony` NTP.
-- **Storage / recovery**: `/etc/fstab` contains only the root filesystem
-  entry (its own UUID) and tmpfs mounts — no board-specific data-disk UUIDs;
+- **Storage / recovery**: `/etc/fstab` lists the root filesystem by UUID
+  (image-specific), the Btrfs `/data` and `/backup` mounts with
+  `nofail,x-systemd.device-timeout=10s`, and a `noauto,nofail`
+  `/mnt/usb-backup` entry — the NAS boots cleanly with all HDDs removed.
   `/srv/nand-backup` and `/srv/nand-rescue` mount points for the NAND UBI
   volumes; `nas-ubi.service`, `nand-backup.service`/`nand-backup.timer` and
   `/usr/local/sbin/nand-backup.sh` installed. Optional Btrfs archive backup
   script/units (`/usr/local/sbin/archive-backup.sh`,
   `archive-backup.service`, `archive-backup.timer`) are included but the timer
-  is disabled until `/data` and `/backup` are configured.
+  is disabled until `/data` and `/backup` are populated.
+- **Persistent logs**: logs live on the ext4 SD root (the `tmpfs /var/log`
+  mount was removed). Journald drop-in
+  `/etc/systemd/journald.conf.d/10-persistent.conf` sets
+  `Storage=persistent`, `SystemMaxUse=200M`, `SystemKeepFree=1G`,
+  `SystemMaxFileSize=32M`, `MaxRetentionSec=1month`, `Compress=yes`;
+  `/var/log/journal` is pre-created, rsyslog writes `/var/log/syslog`,
+  `auth.log` and `kern.log`, and `/var/log/pcp` directories (owned
+  `pcp:pcp`) keep PCP logs across reboots. NAND is used only for
+  rescue/backup/config/uImage, not for logs.
+- **Smart / torrent services**: `/etc/smartd.conf` probes disks with
+  `-d removable -d sat`, and a `smartmontools.service.d/20-removable.conf`
+  drop-in (`SuccessExitStatus=17`, `ExecCondition` checking `/dev/sdb` or
+  `/dev/sdc`) keeps the service green with no HDDs; `transmission-daemon`
+  (`4.1.0~beta2+dfsg-3+deb13u2`) ships with a configured
+  `/etc/transmission-daemon/settings.json` (login `admin` / `lol`, download
+  dir `/data/Media/downloads`, incomplete dir `/data/Media/incomplete`; no
+  user torrent state in the image) and a
+  `transmission-daemon.service.d/10-require-data.conf` drop-in
+  (`ConditionPathIsMountPoint=/data`) so it starts only when `/data` is
+  mounted.
 - **Firewall / containers / Wi-Fi**: `nftables` and `iptables` userspace
   installed; `bridge`, `veth`, `macvlan`, `ipvlan`, `vxlan`, `8021q`, `bonding`,
   `squashfs`, `erofs`, `ksmbd` modules included; `iw`, `rfkill`, `hostapd`,
@@ -87,7 +110,7 @@ larger card, grow the filesystem with `resize2fs` (see Installation below).
   `fw` kernel unpack, OMV/Salt pillar, HDD UUID mount directories) were
   removed; `/firmware/sbin` tools needed by the board scripts are kept.
 
-### Kernel 6.12.118 #18
+### Kernel 6.12.118 #19
 
 Built from the verified writable-NAND 6.12 port with additional features:
 
@@ -99,6 +122,11 @@ Built from the verified writable-NAND 6.12 port with additional features:
 - Wi-Fi stack `CFG80211=m`, `MAC80211=m`, `RFKILL=y` and USB drivers
   `ath9k_htc`, `mt76x0u`, `mt76x2u`, `mt7921u`, `mt7601u`, `rt2800usb`,
   `rtl8xxxu`, `rtw88_8822bu`/`8821cu`/`8723du`/`8822cu`, `brcmfmac`;
+- USB serial: `CONFIG_USB_SERIAL=m` with `CONFIG_USB_SERIAL_CP210X=m`,
+  `CONFIG_USB_SERIAL_CH341=m`, `CONFIG_USB_SERIAL_FTDI_SIO=m`,
+  `CONFIG_USB_SERIAL_PL2303=m` and `CONFIG_USB_ACM=m`; hardware-verified
+  with a Silicon Labs CP2102N dongle (`/dev/ttyUSB0`) — ready for a Zigbee
+  USB dongle;
 - `SQUASHFS=m`, `EROFS_FS=m`, `SMB_SERVER=m` (ksmbd), `NFS_FS=m`, `CIFS=m`;
 - `CONFIG_ZRAM=y` (+ `ZSMALLOC=y`, `lzo-rle`), `CONFIG_IKCONFIG=y`,
   `CONFIG_IKCONFIG_PROC=y` (`/proc/config.gz`), `CONFIG_TUN=m`,
@@ -106,8 +134,11 @@ Built from the verified writable-NAND 6.12 port with additional features:
   `CONFIG_CRYPTO_LZ4=m`, `CONFIG_CRYPTO_LZ4HC=m`.
 
 The kernel is flashed into NAND `kernel2`; NAND `kernel1` keeps the 6.6
-fallback. The 6.6 kernel/initrd files in `/boot` and their modules are kept
-for the fallback.
+fallback. The image's `/boot/uImage-6.12.118-nas520-full` and
+`/boot/config-6.12.118-nas520-full` match kernel #19, with the matching
+module tree installed in `/lib/modules/6.12.118` (including `usbserial`,
+`cp210x`, `ch341`, `ftdi_sio`, `pl2303`, `cdc-acm`). The 6.6 kernel/initrd
+files in `/boot` and their modules are kept for the fallback.
 
 ## Installation
 
@@ -215,16 +246,16 @@ From barebox, use the `update -t kernel2 ...` command above.
 
 ## Checksums
 
-`nas520_6.12-trixie.img.zst` (509 220 521 B):
-- md5: `a584f1ffc6b41f370829081a48cec9bb`
-- sha256: `df6c347618ea6d5048c7d3b7dbb848f1f2e75acdbdf2af4f4f84850a8a677e52`
+`nas520_6.12-trixie.img.zst` (510 085 746 B):
+- md5: `20fb721d82d4d0250169142961b76aa5`
+- sha256: `4159d026bcd593702b0014608e80eda7879b11e8012bfc5efb207cc13bdd82b4`
 
 Unpacked `nas520_6.12-trixie.img` (8 589 934 592 B):
-- sha256: `03985600a145ef71e5e6b523fb8ae9dc18e693acced5b04632f9a9620dabb7b8`
+- sha256: `7e0175de252e4378cd8ae4eda347897b9a2d53ab30f601025d86bfbc083ee89b`
 
-`uImage-6.12.118-nas520-full` (3 276 721 B):
-- md5: `95492ff2230b62457b882fe6bc8f4a52`
-- sha256: `e23e6befc804c43972229389be0457adabf0baf7f43258a120caac2605a7456a`
+`uImage-6.12.118-nas520-full` (3 280 153 B):
+- md5: `a4b9ff74d15a844e667b00d643ff19f4`
+- sha256: `e79a9fb310d05f09f8c13bf5e88039fb06151e70ffbb27d5f699f57579485cc0`
 
 Verify from the release assets directory:
 ```sh

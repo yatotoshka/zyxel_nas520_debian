@@ -1,8 +1,8 @@
-# Zyxel NAS520 — Debian 13 (trixie) on microSD, kernel 6.12.118 #18 in NAND
+# Zyxel NAS520 — Debian 13 (trixie) on microSD, kernel 6.12.118 #19 in NAND
 
 Final setup for the Zyxel NAS520 (Mindspeed/Comcerto C2000, 2× Cortex-A9): Debian
 13 runs from a microSD card connected over USB3, while the custom Linux
-**6.12.118 #18** kernel boots from NAND `kernel2` via the stock barebox
+**6.12.118 #19** kernel boots from NAND `kernel2` via the stock barebox
 bootloader.
 
 - **Release artifact:** [kernel-6.12.118-trixie](https://github.com/yatotoshka/zyxel_nas520_debian/releases/tag/kernel-6.12.118-trixie) — compact SD image + kernel uImage + checksums.
@@ -16,11 +16,11 @@ The `kernel-6.12.118-trixie` pre-release contains:
 
 | Asset | Size | Purpose |
 |---|---:|---|
-| `nas520_6.12-trixie.img.zst` | 509 220 521 B | 8 GiB ext4 SD image (Debian 13.8 trixie, NetworkManager, wireguard-tools, bootstrapped modules, Cockpit 375, PCP metrics, hwmon, sensor plugin, backups); resize with `resize2fs` to fill the card |
-| `uImage-6.12.118-nas520-full` | 3 276 721 B | kernel 6.12.118 #18 for NAND `kernel2` |
+| `nas520_6.12-trixie.img.zst` | 510 085 746 B | 8 GiB ext4 SD image (Debian 13.8 trixie, NetworkManager, wireguard-tools, kernel #19 modules with USB serial, Cockpit 375, PCP metrics, hwmon, sensor plugin, Transmission, persistent logs, backups); resize with `resize2fs` to fill the card |
+| `uImage-6.12.118-nas520-full` | 3 280 153 B | kernel 6.12.118 #19 for NAND `kernel2` |
 | `SHA256SUMS.trixie`, `MD5SUMS.trixie` | — | checksums |
 
-Kernel 6.12.118 #18 and the trixie userspace were hardware-verified on the
+Kernel 6.12.118 #19 and the trixie userspace were hardware-verified on the
 NAS520. The freshly written SD image is published as a pre-release until its
 first boot from a new card is verified on hardware. The older stable
 `kernel-6.12.118` (#9) release remains available on GitHub Releases.
@@ -36,8 +36,9 @@ first boot from a new card is verified on hardware. The older stable
   Debian packages — no custom management layer; any extra service can be
   installed normally with `apt`.
 - **Newer LTS kernel:** Linux **6.12.118** (the UntrashOS port uses 6.6 LTS)
-  with the verified writable NAND driver; NAND `kernel1` keeps the 6.6
-  fallback.
+  with the verified writable NAND driver and USB-serial support (CP210x,
+  CH341, FTDI, PL2303, CDC ACM) ready for a Zigbee dongle; NAND `kernel1`
+  keeps the 6.6 fallback.
 - **NAS520 / NAS540 / NAS542 platform:** all three use the same Mindspeed
   C2000 hardware/software platform; the image is hardware-verified on the
   2-bay NAS520, not separately tested on the 4-bay NAS540/NAS542.
@@ -195,13 +196,13 @@ family, as of 22 December 2026:
 |---|---|---|---|---|
 | Project | Zyxel vendor firmware | Community image by Baxi ([baxino/zyxel_nas520_debian](https://github.com/baxino/zyxel_nas520_debian)) | This repository ([`kernel-6.12.118-trixie`](https://github.com/yatotoshka/zyxel_nas520_debian/releases/tag/kernel-6.12.118-trixie)) | Separate GPL-3.0 project ([P4R4D16M4/ZyxelUntrash](https://github.com/P4R4D16M4/ZyxelUntrash)) |
 | Base system | Vendor Linux 3.2.54 + BusyBox | Debian 11 (bullseye) userspace | Debian 13.8 (trixie) userspace | Debian 13 userspace |
-| Kernel / boot | Linux 3.2.54 in NAND | Linux 6.6.84+nas5xx in NAND `kernel2` | Linux **6.12.118 #18** in NAND `kernel2` | Linux 6.6 LTS; loader in `kernel2` kexecs a signed A/B image |
+| Kernel / boot | Linux 3.2.54 in NAND | Linux 6.6.84+nas5xx in NAND `kernel2` | Linux **6.12.118 #19** in NAND `kernel2` | Linux 6.6 LTS; loader in `kernel2` kexecs a signed A/B image |
 | Root filesystem | NAND `rootfs2` (UBI) | ext4 on microSD via USB3 | ext4 on microSD via USB3 (`/dev/sda`, 8 GiB compact image + `resize2fs`) | Existing Zyxel volume or dedicated btrfs data area; erofs + dm-verity system image |
 | Web UI | Zyxel vendor web UI | OpenMediaVault + Cockpit | Cockpit 375 (upstream project, `trixie-backports`) + PCP metrics history + **NAS520 Sensors** / hwmon | Untrash Desk (project-specific UI by the UntrashOS port project) |
 | Hardware monitoring | Vendor UI only | Legacy OMV/Cockpit tools | `nas520_mcu_hwmon`, working `sensors`, Cockpit temperature / PWM / raw fan tach | Fan control, LEDs, buzzer integrated in Desk |
 | Network / services | Vendor SMB/FTP/Web/… | OMV/Samba stack (legacy) | SSH, Cockpit, NFS/CIFS clients, ksmbd module, netfilter/nftables, bridge/VETH/VLAN/bonding, USB Wi-Fi drivers; OMV/Samba removed | Full Zyxel feature set: SMB/FTP/NFS/WebDAV/DLNA/iSCSI/Time Machine, mesh, ad filter, office/media/cloud apps |
 | Updates / support | Legacy, unsupported | Debian 11 `apt`; upstream README links Mega image | Debian 13 `apt`; maintained release with checksums | Signed GitHub releases with A/B fallback |
-| NAS520 (2-bay) | ✅ vendor (legacy) | ✅ original target of that image | ✅ hardware-verified kernel #18 + trixie system (fresh SD image pre-release) | ⚠️ not verified by us; upstream focus is NAS542 |
+| NAS520 (2-bay) | ✅ vendor (legacy) | ✅ original target of that image | ✅ hardware-verified kernel #19 + trixie system (fresh SD image pre-release) | ⚠️ not verified by us; upstream focus is NAS542 |
 | NAS540 (4-bay) | ✅ vendor (legacy) | ⚠️ not verified | ✅ same C2000 hardware/software platform; not separately hardware-tested here | ⚠️ mentioned by upstream (model detection, one NAS540 note); not verified by us |
 | NAS542 (4-bay) | ✅ vendor (legacy) | ⚠️ not verified | ✅ same C2000 hardware/software platform; not separately hardware-tested here | ✅ upstream primary target; runs as daily system on NAS542 |
 | Installation | Stored in NAND | Write SD image, flash kernel, edit barebox env | Same; stock → barebox UART/TFTP steps in Quick start | USB-stick installer under stock firmware; can take over existing Zyxel disks |
@@ -225,11 +226,12 @@ Notes:
 | SoC | Mindspeed C2000 (`fsl,ls1024a`), 2× Cortex-A9 |
 | RAM | 1 GiB |
 | Storage | microSD via USB3 as `/dev/sda`; 256 MiB NAND for bootloader and kernel |
-| Kernel | Linux 6.12.118 #18, uImage in NAND `kernel2`, load/entry `0x0f008000` |
-| Kernel features | writable NAND driver, zram (`lzo-rle`), `/proc/config.gz`, netfilter/NF_TABLES + nft/iptables, bridge/VETH/VLAN/bonding/QoS, TUN/WireGuard, NFS/CIFS/ksmbd, USB Wi-Fi drivers, thermal, LZ4 |
+| Kernel | Linux 6.12.118 #19, uImage in NAND `kernel2`, load/entry `0x0f008000` |
+| Kernel features | writable NAND driver, zram (`lzo-rle`), `/proc/config.gz`, netfilter/NF_TABLES + nft/iptables, bridge/VETH/VLAN/bonding/QoS, TUN/WireGuard, NFS/CIFS/ksmbd, USB Wi-Fi drivers, USB serial (CP210x/CH341/FTDI/PL2303/CDC ACM), thermal, LZ4 |
 | Management | SSH (`admin` / `lol`), Cockpit `https://<nas-ip>:9090` |
 | Network | NetworkManager DHCP profile `eth0`, `systemd-resolved`, `chrony`, `wireguard-tools` |
 | Backups | NAND UBI volumes `backup`/`rescue`, daily `nand-backup.timer`; zram 256 MiB swap |
+| Logs | persistent on the SD root: journald (`Storage=persistent`, capped) + rsyslog files; NAND keeps only rescue/backup/config/uImage |
 
 ## Repository layout
 

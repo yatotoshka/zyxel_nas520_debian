@@ -5,7 +5,7 @@ Zyxel NAS520. It is a complete working setup: Debian 13 runs from microSD,
 the custom kernel boots from NAND, Cockpit provides the web UI, and the board
 MCU is exposed through a standard hwmon driver.
 
-The matching release artifact (compact 8 GiB SD image + kernel #18) is
+The matching release artifact (compact 8 GiB SD image + kernel #19) is
 published in the [`kernel-6.12.118-trixie`](https://github.com/yatotoshka/zyxel_nas520_debian/releases/tag/kernel-6.12.118-trixie)
 pre-release; see **[RELEASE_TRIXIE.md](RELEASE_TRIXIE.md)**. The stable
 `kernel-6.12.118` (#9) release is left untouched.
@@ -17,13 +17,15 @@ pre-release; see **[RELEASE_TRIXIE.md](RELEASE_TRIXIE.md)**. The stable
 | Hardware | Zyxel NAS520 (Mindspeed/Comcerto C2000, 2× Cortex-A9, 1 GiB RAM, 256 MiB NAND) |
 | Userspace | Debian 13.8 (trixie), OMV/Samba removed, apt-managed packages |
 | Root filesystem | ext4 on the whole microSD card via USB3 (`/dev/sda`, no partitions) |
-| Kernel | Linux 6.12.118 #18, uImage in NAND `kernel2` (mtd3); `kernel1` keeps the 6.6 fallback |
+| Kernel | Linux 6.12.118 #19, uImage in NAND `kernel2` (mtd3); `kernel1` keeps the 6.6 fallback |
 | Management | Cockpit 375 (trixie-backports) on `:9090`, PCP 6.3.8 metrics history, custom **NAS520 Sensors** page |
 | Sensors | hwmon module `nas520_mcu_hwmon` → `/sys/class/hwmon/hwmon0`, working `sensors` |
 | Memory | zram0 256 MiB compressed swap (`lzo-rle`) created at boot |
 | Network | `eth0` DHCP via `NetworkManager` (profile `eth0`, `plugins=keyfile`; `/etc/network/interfaces` only `lo`); `systemd-resolved` DNS; `chrony` NTP |
 | Backup | NAND UBI volumes `rescue` (ro) and `backup` (rw); daily `nand-backup.timer`; rootfs tarball and old `mtd3` image kept for rollback |
 | Monitoring | PCP metrics history only (`pmcd`, `pmlogger`, `pmie`, `pmproxy`); Prometheus/node_exporter removed |
+| Logs | persistent on SD: journald `Storage=persistent` (`/var/log/journal`, 200 MiB cap) + rsyslog `syslog`/`auth.log`/`kern.log`; NAND not used for logs |
+| Torrent | Transmission 4.1.0~beta2 (trixie), starts only when `/data` is mounted |
 
 ## Cockpit UI
 
@@ -62,7 +64,7 @@ environment differ from stock:
 | `mtd0` | 10 MiB | `config` | board configuration |
 | `mtd1` | 10 MiB | `kernel1` | fallback kernel (6.6) |
 | `mtd2` | 110 MiB | `rootfs1` | rescue rootfs (UBI volume `rescue`, ro) |
-| `mtd3` | 10 MiB | `kernel2` | active Linux 6.12.118 #18 uImage |
+| `mtd3` | 10 MiB | `kernel2` | active Linux 6.12.118 #19 uImage |
 | `mtd4` | 110 MiB | `rootfs2` | local backup volume (UBI volume `backup`, rw) |
 | `mtd5` | 6 MiB | `reserved` | reserved |
 
@@ -70,7 +72,7 @@ The bootloader starts the uImage from `kernel2` with the root filesystem on
 `/dev/sda`. The uImage is built from `zImage` + `zyxel-nas520.dtb` with load
 and entry address `0x0f008000`.
 
-### Kernel 6.12.118 #18
+### Kernel 6.12.118 #19
 
 The kernel includes the hardware-verified writable NAND driver port for the
 Comcerto NAND controller, plus the following features enabled for this setup:
@@ -86,6 +88,7 @@ Comcerto NAND controller, plus the following features enabled for this setup:
 | `CONFIG_TUN`, `CONFIG_WIREGUARD` | modules (`m`) | userspace VPN / WireGuard |
 | `CONFIG_CFG80211`, `CONFIG_MAC80211`, `CONFIG_RFKILL` | modules/`y` | Wi-Fi stack and rfkill |
 | `CONFIG_ATH9K_HTC`, `MT76x0U`, `MT76x2U`, `MT7921U`, `MT7601U`, `RT2800USB`, `RTL8XXXU`, `RTW88_*U`, `BRCMFMAC` | modules (`m`) | USB Wi-Fi adapters (firmware packages installed) |
+| `CONFIG_USB_SERIAL`, `CONFIG_USB_SERIAL_CP210X`, `CONFIG_USB_SERIAL_CH341`, `CONFIG_USB_SERIAL_FTDI_SIO`, `CONFIG_USB_SERIAL_PL2303`, `CONFIG_USB_ACM` | modules (`m`) | USB serial adapters: Silicon Labs CP210x (Zigbee dongle), CH341, FTDI, PL2303, CDC ACM |
 | `CONFIG_NFS_FS`, `CONFIG_CIFS`, `CONFIG_SMB_SERVER` | modules (`m`) | NFS/CIFS clients and ksmbd SMB server |
 | `CONFIG_SQUASHFS`, `CONFIG_EROFS_FS` | modules (`m`) | read-only filesystems/containers |
 | `CONFIG_THERMAL`, `CONFIG_THERMAL_OF`, `CONFIG_KALLSYMS` | built-in (`y`) | thermal framework and readable kernel traces |
@@ -94,7 +97,10 @@ Comcerto NAND controller, plus the following features enabled for this setup:
 The module tree is installed in `/lib/modules/6.12.118`. Additional modules
 load with `modprobe nft_*`, `modprobe bridge`, `modprobe veth`,
 `modprobe cfg80211`, `modprobe ath9k_htc`, `modprobe tun`,
-`modprobe wireguard`, `modprobe nfs`, `modprobe cifs`, and `modprobe ksmbd`.
+`modprobe wireguard`, `modprobe nfs`, `modprobe cifs`, `modprobe ksmbd`,
+`modprobe usbserial`, and `modprobe cp210x` (verified on hardware: a Silicon
+Labs CP2102N dongle enumerates as `/dev/ttyUSB0` with a stable
+`/dev/serial/by-id/` symlink — ready for a Zigbee USB dongle).
 
 ### zram swap
 
@@ -182,8 +188,31 @@ back to direct I2C reads.
   `vm.dirty_writeback_centisecs = 500` and `vm.dirty_expire_centisecs = 3000`
   (required for 32-bit UBIFS); `/etc/sysctl.d/99-nas520.conf` carries the
   network/VM tuning (IPv6 disabled, `vm.swappiness = 1`, TCP buffers).
-- **Smart monitoring:** `smartmontools` runs with a drop-in
-  `TimeoutStartSec=60s` to tolerate slow disk probing at boot.
+- **Smart monitoring:** `smartmontools` runs with a `TimeoutStartSec=60s`
+  drop-in to tolerate slow disk probing at boot; `/etc/smartd.conf` probes
+  disks with `-d removable -d sat`, and a second drop-in
+  (`smartmontools.service.d/20-removable.conf`: `SuccessExitStatus=17` plus
+  `ExecCondition=/bin/sh -c "test -e /dev/sdb || test -e /dev/sdc"`) keeps
+  the service green when no HDDs are installed.
+- **Torrent client:** `transmission-daemon` (`4.1.0~beta2+dfsg-3+deb13u2`)
+  with `/etc/transmission-daemon/settings.json` preset (login `admin` /
+  `lol`; download dir `/data/Media/downloads`, incomplete dir
+  `/data/Media/incomplete`; no user torrent state in the image). A drop-in
+  `transmission-daemon.service.d/10-require-data.conf`
+  (`ConditionPathIsMountPoint=/data`) starts it only when `/data` is mounted.
+- **Startup robustness:** `/etc/fstab` lists the root filesystem by UUID and
+  mounts `/data`/`/backup` with `nofail,x-systemd.device-timeout=10s` (plus a
+  `noauto,nofail` `/mnt/usb-backup` entry), so the NAS boots cleanly with all
+  HDDs removed (`systemctl --failed` empty). `/var/log/pcp` directories are
+  owned by `pcp:pcp` so PCP logs persist on the SD root.
+- **Persistent logs:** the `tmpfs /var/log` mount was removed; logs live on
+  the ext4 SD root. `/etc/systemd/journald.conf.d/10-persistent.conf` sets
+  `Storage=persistent`, `SystemMaxUse=200M`, `SystemKeepFree=1G`,
+  `SystemMaxFileSize=32M`, `MaxRetentionSec=1month`, `Compress=yes`;
+  `/var/log/journal` survives reboots (`journalctl --list-boots` shows
+  earlier boots) and rsyslog writes `/var/log/syslog`, `auth.log` and
+  `kern.log` on the SD. NAND is used only for rescue/backup/config/uImage,
+  not for continuous logs.
 - **`/etc/rc.local`:** starts zram, sets LED triggers, and only starts
   `mdadm --monitor` if `mdmonitor.service` is not already running.
 
@@ -224,20 +253,24 @@ The board also has two 500 GB HDDs in the SATA bays:
 `archive-backup.timer` runs `/usr/local/sbin/archive-backup.sh` daily at
 03:00: it creates a read-only snapshot of `/data/archive` under
 `/data/.snapshots/` (keeping the 7 newest) and syncs the latest snapshot to
-`/backup/archive` with `rsync -aH --delete`. The root filesystem is listed in
-`/etc/fstab` by UUID so Cockpit Storage shows `sda` as mounted; the public SD
-image ships the backup script/units but leaves the timer disabled until
-`/data` and `/backup` are configured, and does not contain the board's
-data-disk UUIDs.
+`/backup/archive` with `rsync -aH --delete`. In `/etc/fstab` the root
+filesystem is listed by UUID, the `/data` and `/backup` entries use
+`nofail,x-systemd.device-timeout=10s`, and `/mnt/usb-backup` is
+`noauto,nofail` — Cockpit Storage shows the volumes when present, and the
+board boots cleanly with all HDDs removed. The public SD image ships the same
+entries (root UUID is image-specific) plus the backup script/units, with the
+`archive-backup.timer` left disabled until `/data` and `/backup` are
+configured.
 
 Rollback material kept on the SD card and host:
 
 - `/var/backups/rootfs-bullseye-20261222.tar.gz` — full pre-upgrade Debian 11
   rootfs archive (also copied to the laptop);
-- `/var/backups/mtd3-kernel2-6.12.118-16.bin` — raw `mtd3` dump of the
-  previous kernel #16 (copy in `/srv/tftpboot/` on the build host);
-- `/var/backups/modules-6.12.118-16.tar.xz` — previous module tree;
-- `/srv/tftpboot/uImage-6.12.118-nas520-nand-port` — previous #16 uImage;
+- `/var/backups/mtd3-kernel2-6.12.118-18.bin` — raw `mtd3` dump of the
+  previous kernel #18;
+- `/var/backups/modules-6.12.118-18` — previous #18 module tree;
+- `/boot/uImage-6.12.118-nas520-full-18` — previous #18 uImage
+  (`/boot/uImage-6.12.118-nas520-full` is the current #19);
 - `kernel1` in NAND still holds the 6.6 fallback kernel;
 - `/root/sources.list.bullseye`, `/root/sources.list.bookworm` and
   `/root/backports.list.bak-*` preserve the apt source files.
@@ -246,7 +279,7 @@ Rollback material kept on the SD card and host:
 
 | Check | Result |
 |---|---|
-| Release / kernel | Debian 13.8 (trixie), `uname -r` = `6.12.118`, `uname -v` = `#18 SMP` |
+| Release / kernel | Debian 13.8 (trixie), `uname -r` = `6.12.118`, `uname -v` = `#19 SMP` |
 | `systemctl --failed` | empty |
 | Core services | ssh, NetworkManager, networking, wpa_supplicant, systemd-resolved, chrony, cockpit, pmcd, pmlogger, pmie, pmproxy, smartmontools, nas-ubi, nas-rtc-sync, watchdog, nas-watchdog — active |
 | `/proc/config.gz` | present; netfilter/NF_TABLES=y, zram, IKCONFIG, TUN, WireGuard, NFS/CIFS, Wi-Fi stack as described |
@@ -261,3 +294,7 @@ Rollback material kept on the SD card and host:
 | NAND / UBI | `/srv/nand-backup` (rw) and `/srv/nand-rescue` (ro) mounted; `/proc/mcu_wdt` = 1 |
 | Hardware | MCU temperature `0x26`/`0x27` (38–39 °C), PWM `0x5dc` (30%), `/data` mounted |
 | Backups | NAND archive contains uImage, config, hwmon module, plugin and helper |
+| Boot without HDDs | all drives removed: clean boot, `systemctl --failed` empty (`nofail` fstab entries) |
+| USB serial | `cp210x` loads; CP2102N dongle appears as `/dev/ttyUSB0` (`/dev/serial/by-id/usb-Silicon_Labs_CP2102N_...`) |
+| Persistent logs | `/var/log/journal` on SD; `journalctl --list-boots` shows logs across reboots; rsyslog writes `syslog`/`auth.log`/`kern.log` on SD |
+| Transmission | `transmission-daemon` starts only when `/data` is mounted (`ConditionPathIsMountPoint=/data`) |
