@@ -162,6 +162,37 @@ The raw tachometer register is labelled as raw; its conversion to RPM is not
 documented. See [SOLUTION.md](SOLUTION.md) for the complete architecture,
 network/sysctl configuration, NAND backups and rollback material.
 
+## Comparison
+
+Firmware options for the Zyxel NAS520 / NAS540 / NAS542 (Mindspeed C2000)
+family, as of 22 December 2026:
+
+| | Original Zyxel firmware | Baxi Debian 11 image | Our Debian 13 trixie image | UntrashOS 1.2.2 |
+|---|---|---|---|---|
+| Project | Zyxel vendor firmware | Community image by Baxi ([baxino/zyxel_nas520_debian](https://github.com/baxino/zyxel_nas520_debian)) | This repository ([`kernel-6.12.118-trixie`](https://github.com/yatotoshka/zyxel_nas520_debian/releases/tag/kernel-6.12.118-trixie)) | Separate GPL-3.0 project ([P4R4D16M4/ZyxelUntrash](https://github.com/P4R4D16M4/ZyxelUntrash)) |
+| Base system | Vendor Linux 3.2.54 + BusyBox | Debian 11 (bullseye) userspace | Debian 13.8 (trixie) userspace | Debian 13 userspace |
+| Kernel / boot | Linux 3.2.54 in NAND | Linux 6.6.84+nas5xx in NAND `kernel2` | Linux **6.12.118 #18** in NAND `kernel2` | Linux 6.6 LTS; loader in `kernel2` kexecs a signed A/B image |
+| Root filesystem | NAND `rootfs2` (UBI) | ext4 on microSD via USB3 | ext4 on microSD via USB3 (`/dev/sda`, 8 GiB compact image + `resize2fs`) | Existing Zyxel volume or dedicated btrfs data area; erofs + dm-verity system image |
+| Web UI | Zyxel vendor web UI | OpenMediaVault + Cockpit | Cockpit 337 + PCP metrics history + **NAS520 Sensors** / hwmon | Untrash Desk |
+| Hardware monitoring | Vendor UI only | Legacy OMV/Cockpit tools | `nas520_mcu_hwmon`, working `sensors`, Cockpit temperature / PWM / raw fan tach | Fan control, LEDs, buzzer integrated in Desk |
+| Network / services | Vendor SMB/FTP/Web/… | OMV/Samba stack (legacy) | SSH, Cockpit, NFS/CIFS clients, ksmbd module, netfilter/nftables, bridge/VETH/VLAN/bonding, USB Wi-Fi drivers; OMV/Samba removed | Full Zyxel feature set: SMB/FTP/NFS/WebDAV/DLNA/iSCSI/Time Machine, mesh, ad filter, office/media/cloud apps |
+| Updates / support | Legacy, unsupported | Debian 11 `apt`; upstream README links Mega image | Debian 13 `apt`; maintained release with checksums | Signed GitHub releases with A/B fallback |
+| NAS520 (2-bay) | ✅ vendor (legacy) | ✅ original target of that image | ✅ hardware-verified kernel #18 + trixie system (fresh SD image pre-release) | ⚠️ not verified by us; upstream focus is NAS542 |
+| NAS540 (4-bay) | ✅ vendor (legacy) | ⚠️ not verified | ⚠️ not tested / no NAS540 board port in this release | ⚠️ mentioned by upstream (model detection, one NAS540 note); not verified by us |
+| NAS542 (4-bay) | ✅ vendor (legacy) | ⚠️ not verified | ⚠️ not tested / no NAS542 board port in this release | ✅ upstream primary target; runs as daily system on NAS542 |
+| Installation | Stored in NAND | Write SD image, flash kernel, edit barebox env | Same; stock → barebox UART/TFTP steps in Quick start | USB-stick installer under stock firmware; can take over existing Zyxel disks |
+
+Notes:
+
+- **Baxi Debian 11** is the original community image for the NAS520; its
+  upstream repository is `baxino/zyxel_nas520_debian`.
+- **Our Debian 13 image** is built and verified for the **NAS520** (2-bay,
+  Comcerto C2000). NAS540/NAS542 are different 4-bay boards; we have not
+  tested or provided a board port for them.
+- **UntrashOS** is a separate project focused on the NAS542; its README
+  mentions NAS520/NAS540/NAS542 model reporting, but we have not tested it on
+  any of these boards here.
+
 ## Hardware facts
 
 | | |
