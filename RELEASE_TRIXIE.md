@@ -95,25 +95,45 @@ for the fallback.
    ```
    `resize2fs` grows the ext4 filesystem to the card size. The image has no
    partition table; the root device is the whole card (`/dev/sda` on the NAS).
-2. **Flash the kernel to NAND `kernel2`** following
-   [INSTALL_GUIDE.md §8](https://github.com/yatotoshka/zyxel_nas520_debian/blob/main/INSTALL_GUIDE.md#8-flashing-the-kernel-to-nand).
-   From Linux 6.12 `kernel2` is `/dev/mtd3`; resolve it by name to avoid
-   mistakes:
+2. **Flash the kernel to NAND `kernel2`.** From Linux 6.12 `kernel2` is
+   `/dev/mtd3`; resolve it by name to avoid mistakes:
    ```sh
    MTD=$(awk '$4 ~ /"kernel2"/ {gsub(":","",$1); sub("mtd","",$1); print $1; exit}' /proc/mtd)
    sudo flash_erase /dev/mtd$MTD 0 0
    sudo nandwrite -p /dev/mtd$MTD uImage-6.12.118-nas520-zram-vpn
    ```
    From barebox use `/dev/nand0.kernel2.bb` (or `update -t kernel2 ...`).
-3. **Barebox environment:** if it was not configured before, set
-   `rootfs_loc=sata`, `rootfs_type=ext4` and change `root=/dev/sda2` to
-   `root=/dev/sda ... rootwait` in `/env/bin/boot` per
-   [INSTALL_GUIDE.md §9](https://github.com/yatotoshka/zyxel_nas520_debian/blob/main/INSTALL_GUIDE.md#9-booting-debian);
-   then `saveenv; reset`.
+   Do not touch `config`, `kernel1`, `rootfs1`, `rootfs2` or `reserved`;
+   `kernel1` keeps the 6.6 fallback kernel.
+3. **Barebox environment** (only if it was not configured before). Connect
+   UART per [DISASSEMBLY.md](https://github.com/yatotoshka/zyxel_nas520_debian/blob/main/DISASSEMBLY.md),
+   then in barebox:
+   - `/env/config`: set `rootfs_loc=sata` and `rootfs_type=ext4`;
+   - `/env/bin/boot`: replace `root=/dev/sda2` with
+     `root=/dev/sda rootfstype=ext4 rootwait rw noinitrd` (keep
+     `console=ttyS0,115200n8` and `init=/etc/preinit`);
+   - `saveenv` then `reset`.
+
+   The effective command line starts with:
+   ```text
+   console=ttyS0,115200n8 clk_ignore_unused init=/etc/preinit ip=none
+   root=/dev/sda rootfstype=ext4 rootwait rw noinitrd
+   ```
 4. **First boot:** login `admin` / `lol`; SSH host keys, machine-id and Cockpit
    certificate are created automatically. Run `apt-get update` if you need
    packages (apt lists/caches are intentionally empty). Open
    `https://<nas-ip>:9090` — **NAS520 Sensors** is in the Cockpit menu.
+
+## Recovery
+
+- NAND `kernel1` keeps the fallback 6.6 kernel; the bootloader falls back to it
+  when `kernel2` cannot be started.
+- Keep the compressed image and a spare SD card; rewriting the image to a card
+  restores the userspace without touching NAND.
+- UART console (`ttyS0`, 115200 8N1) and disassembly notes are in
+  [DISASSEMBLY.md](https://github.com/yatotoshka/zyxel_nas520_debian/blob/main/DISASSEMBLY.md).
+- The 8 GiB image is compact: after writing, `e2fsck -f /dev/sdX` and
+  `resize2fs /dev/sdX` expand it to the card size.
 
 ## Checksums
 
