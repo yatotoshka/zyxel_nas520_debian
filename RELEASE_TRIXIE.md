@@ -19,7 +19,7 @@ with Linux **6.12.118 #18** for NAND `kernel2` and all board fixes.
 
 | File | Size | Purpose |
 |---|---|---|
-| `nas520_6.12-trixie.img.zst` | 593 549 075 B (≈566 MiB) | compact 8 GiB ext4 SD image: Debian 13.8 trixie, kernel 6.12 modules, Cockpit + PCP + NAS520 Sensors, hwmon module, Wi-Fi/netfilter/container support, NAND backup tooling; grow with `resize2fs` |
+| `nas520_6.12-trixie.img.zst` | 505 834 212 B (≈482 MiB) | compact 8 GiB ext4 SD image: Debian 13.8 trixie, NetworkManager, wireguard-tools, kernel 6.12 modules, Cockpit + PCP + NAS520 Sensors, hwmon module, Wi-Fi/netfilter/container support, NAND backup tooling; grow with `resize2fs` |
 | `uImage-6.12.118-nas520-full` | 3 276 721 B | kernel 6.12.118 #18 for NAND `kernel2` (load/entry `0x0f008000`) |
 | `SHA256SUMS.trixie`, `MD5SUMS.trixie` | — | checksums of the above assets |
 
@@ -55,7 +55,9 @@ larger card, grow the filesystem with `resize2fs` (see Installation below).
   ```
 - **zram swap**: 256 MiB `zram0` created at boot by `/etc/rc.local`
   (`lzo-rle`, priority 100); `/proc/config.gz` available (`IKCONFIG_PROC`).
-- **Network**: `eth0` DHCP via `ifupdown` / `isc-dhcp-client`;
+- **Network**: `eth0` DHCP via **NetworkManager** (persistent profile `eth0`,
+  `plugins=keyfile`; `/etc/network/interfaces` contains only `lo`);
+  `wpa_supplicant` is unmasked and enabled for USB Wi-Fi adapters;
   `systemd-resolved` DNS drop-in at `/etc/systemd/resolved.conf.d/10-router-dns.conf`
   (`DNS=192.168.0.1`, fallback `77.88.8.8` — edit this file if your router uses
   another LAN address); `chrony` NTP.
@@ -68,7 +70,8 @@ larger card, grow the filesystem with `resize2fs` (see Installation below).
   `squashfs`, `erofs`, `ksmbd` modules included; `iw`, `rfkill`, `hostapd`,
   `wpa_supplicant`, `wireless-regdb` and firmware packages (`firmware-ath9k-htc`,
   `firmware-mediatek`, `firmware-misc-nonfree`, `firmware-brcm80211`,
-  `firmware-realtek`) installed for USB Wi-Fi adapters.
+  `firmware-realtek`) installed for USB Wi-Fi adapters; `wireguard-tools`
+  (`wg`, `wg-quick`) installed for WireGuard/Cockpit.
 - **Security defaults**: `admin` / `lol`, passwordless `sudo` for `admin`;
   SSH host keys, `/etc/machine-id` and Cockpit TLS certificates are generated
   on first boot; old host keys, certificates, logs, shell histories, personal
@@ -207,12 +210,12 @@ From barebox, use the `update -t kernel2 ...` command above.
 
 ## Checksums
 
-`nas520_6.12-trixie.img.zst` (593 549 075 B):
-- md5: `104f517b795e793dd93360dab3885bd0`
-- sha256: `1eea5d5bd8a2e65e75d9f065f8e800c58b12a7d793a58720fa2956f0cd18d89e`
+`nas520_6.12-trixie.img.zst` (505 834 212 B):
+- md5: `4f3fd5918e4b827c9107c04333d06762`
+- sha256: `ddbaa775e8bb3ab30dfd42e65408c1ab65c11a9920df0611c4edce5c3d17cc80`
 
 Unpacked `nas520_6.12-trixie.img` (8 589 934 592 B):
-- sha256: `c171f7ffed624615c7a6c7c649609494cd127e7f285af7cb8a670b66bd3cd0fc`
+- sha256: `b6085e43693487da7c8e5d0ec12eb1594f9830d36406febcba615278d984a6ba`
 
 `uImage-6.12.118-nas520-full` (3 276 721 B):
 - md5: `95492ff2230b62457b882fe6bc8f4a52`

@@ -21,7 +21,7 @@ pre-release; see **[RELEASE_TRIXIE.md](RELEASE_TRIXIE.md)**. The stable
 | Management | Cockpit 337 on `:9090`, PCP 6.3.8 metrics history, custom **NAS520 Sensors** page |
 | Sensors | hwmon module `nas520_mcu_hwmon` → `/sys/class/hwmon/hwmon0`, working `sensors` |
 | Memory | zram0 256 MiB compressed swap (`lzo-rle`) created at boot |
-| Network | `eth0` DHCP via `ifupdown`/`isc-dhcp-client`; `systemd-resolved` DNS; `chrony` NTP |
+| Network | `eth0` DHCP via `NetworkManager` (profile `eth0`, `plugins=keyfile`; `/etc/network/interfaces` only `lo`); `systemd-resolved` DNS; `chrony` NTP |
 | Backup | NAND UBI volumes `rescue` (ro) and `backup` (rw); daily `nand-backup.timer`; rootfs tarball and old `mtd3` image kept for rollback |
 | Monitoring | Prometheus Agent 2.53.3 + node_exporter on localhost, remote_write to Grafana Cloud |
 
@@ -166,6 +166,11 @@ back to direct I2C reads.
   `cockpit-navigator`, and `pcp` 6.3.8 (`pmcd` + `pmlogger` active).
   On Debian 13, Cockpit's metrics history uses the `pcp` package and
   `python3-pcp` rather than the former `cockpit-pcp` binary package.
+- **Networking:** `NetworkManager` manages `eth0` with DHCP profile `eth0`
+  (`/etc/NetworkManager/NetworkManager.conf` uses `plugins=keyfile`);
+  `ifupdown` remains enabled only for `lo`. `wpa_supplicant` is unmasked and
+  enabled for USB Wi-Fi adapters. `wireguard-tools` (`wg`, `wg-quick`) is
+  installed for Cockpit WireGuard management.
 - **SSH access:** `AllowGroups root users`; the `admin` account is in `users`.
 - **DNS:** `/etc/systemd/resolved.conf.d/10-router-dns.conf` sets
   `DNS=192.168.0.1` and fallback `77.88.8.8`; `/etc/resolv.conf` is the
@@ -222,15 +227,15 @@ Rollback material kept on the SD card and host:
 |---|---|
 | Release / kernel | Debian 13.8 (trixie), `uname -r` = `6.12.118`, `uname -v` = `#18 SMP` |
 | `systemctl --failed` | empty |
-| Core services | ssh, networking, systemd-resolved, chrony, cockpit, pmcd, pmlogger, node_exporter, prometheus, smartmontools, nas-ubi, nas-rtc-sync, watchdog, nas-watchdog — active |
+| Core services | ssh, NetworkManager, networking, wpa_supplicant, systemd-resolved, chrony, cockpit, pmcd, pmlogger, node_exporter, prometheus, smartmontools, nas-ubi, nas-rtc-sync, watchdog, nas-watchdog — active |
 | `/proc/config.gz` | present; netfilter/NF_TABLES=y, zram, IKCONFIG, TUN, WireGuard, NFS/CIFS, Wi-Fi stack as described |
 | Firewall / networking | `nft` and `iptables` work; bridge/VETH test devices created and removed; all Wi-Fi USB driver modules load |
-| Wi-Fi packages | `iw`, `rfkill`, `hostapd`, `wpa_supplicant`, `wireless-regdb` and firmware packages installed |
+| Wi-Fi / VPN tools | `iw`, `rfkill`, `hostapd`, `wpa_supplicant`, `wireless-regdb`, firmware packages and `wireguard-tools` installed |
 | zram | `/dev/zram0` 256 MiB swap, priority 100 |
 | hwmon / `sensors` | `hwmon0` = `nas520_mcu`, temperature and raw fan tach visible |
 | Cockpit | HTTP 200 on `:9090`; overview and **NAS520 Sensors** pages shown in the screenshots above |
 | PCP | `pmcd` and `pmlogger` active; `pminfo -f kernel.all.load` returns data |
-| Network / DNS / time | `eth0` has DHCP address; `getent hosts deb.debian.org` resolves; chrony synchronized |
+| Network / DNS / time | `eth0` managed by NetworkManager (`connected`, DHCP); `getent hosts deb.debian.org` resolves; chrony synchronized; Cockpit Networking sees `eth0` |
 | NAND / UBI | `/srv/nand-backup` (rw) and `/srv/nand-rescue` (ro) mounted; `/proc/mcu_wdt` = 1 |
 | Hardware | MCU temperature `0x26`/`0x27` (38–39 °C), PWM `0x5dc` (30%), `/data` mounted |
 | Backups | NAND archive contains uImage, config, hwmon module, plugin and helper |
