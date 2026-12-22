@@ -19,7 +19,7 @@ with Linux **6.12.118 #18** for NAND `kernel2` and all board fixes.
 
 | File | Size | Purpose |
 |---|---|---|
-| `nas520_6.12-trixie.img.zst` | 505 843 753 B (≈482 MiB) | compact 8 GiB ext4 SD image: Debian 13.8 trixie, NetworkManager, wireguard-tools, kernel 6.12 modules, Cockpit + PCP + NAS520 Sensors, hwmon module, Wi-Fi/netfilter/container support, NAND backup tooling; grow with `resize2fs` |
+| `nas520_6.12-trixie.img.zst` | 509 220 521 B (≈486 MiB) | compact 8 GiB ext4 SD image: Debian 13.8 trixie, NetworkManager, wireguard-tools, kernel 6.12 modules, Cockpit 375 + PCP + NAS520 Sensors, hwmon module, Wi-Fi/netfilter/container support, NAND backup tooling, optional archive-backup units; grow with `resize2fs` |
 | `uImage-6.12.118-nas520-full` | 3 276 721 B | kernel 6.12.118 #18 for NAND `kernel2` (load/entry `0x0f008000`) |
 | `SHA256SUMS.trixie`, `MD5SUMS.trixie` | — | checksums of the above assets |
 
@@ -34,9 +34,10 @@ larger card, grow the filesystem with `resize2fs` (see Installation below).
 - **Debian GNU/Linux 13.8 (trixie)**, armhf, upgraded from the cleaned Debian 11
   image through bookworm; OMV/Samba/Salt/nginx/PHP and old 3.2 kernels removed.
 - Filesystem tools: `e2fsprogs`, `dosfstools`, `exfatprogs`, `ntfs-3g`, `xfsprogs`, `f2fs-tools`, `btrfs-progs`.
-- **Cockpit 337** with `cockpit-system`, `cockpit-storaged`,
-  `cockpit-networkmanager`, `cockpit-navigator`, and **PCP 6.3.8** (`pmcd` +
-  `pmlogger` active; metrics history works in Cockpit).
+- **Cockpit 375** (`375-1~bpo13+1`, with `trixie-backports` enabled in
+  `/etc/apt/sources.list.d/trixie-backports.list`) with `cockpit-system`,
+  `cockpit-storaged`, `cockpit-networkmanager`, `cockpit-navigator`, and
+  **PCP 6.3.8** (`pmcd` + `pmlogger` active; metrics history works in Cockpit).
 - **NAS520 Sensors** Cockpit page (`/usr/share/cockpit/nas520/`, UI follows Cockpit language: English/Russian) with helper
   `/usr/local/sbin/nas520-sensors`: MCU temperature, PWM duty, PWM-based RPM
   estimate, raw MCU tachometer, load average and uptime.
@@ -61,10 +62,14 @@ larger card, grow the filesystem with `resize2fs` (see Installation below).
   `systemd-resolved` DNS drop-in at `/etc/systemd/resolved.conf.d/10-router-dns.conf`
   (`DNS=192.168.0.1`, fallback `77.88.8.8` — edit this file if your router uses
   another LAN address); `chrony` NTP.
-- **Storage / recovery**: `/etc/fstab` clean (no disk UUIDs);
+- **Storage / recovery**: `/etc/fstab` contains only the root filesystem
+  entry (its own UUID) and tmpfs mounts — no board-specific data-disk UUIDs;
   `/srv/nand-backup` and `/srv/nand-rescue` mount points for the NAND UBI
   volumes; `nas-ubi.service`, `nand-backup.service`/`nand-backup.timer` and
-  `/usr/local/sbin/nand-backup.sh` installed.
+  `/usr/local/sbin/nand-backup.sh` installed. Optional Btrfs archive backup
+  script/units (`/usr/local/sbin/archive-backup.sh`,
+  `archive-backup.service`, `archive-backup.timer`) are included but the timer
+  is disabled until `/data` and `/backup` are configured.
 - **Firewall / containers / Wi-Fi**: `nftables` and `iptables` userspace
   installed; `bridge`, `veth`, `macvlan`, `ipvlan`, `vxlan`, `8021q`, `bonding`,
   `squashfs`, `erofs`, `ksmbd` modules included; `iw`, `rfkill`, `hostapd`,
@@ -210,12 +215,12 @@ From barebox, use the `update -t kernel2 ...` command above.
 
 ## Checksums
 
-`nas520_6.12-trixie.img.zst` (505 843 753 B):
-- md5: `eb7ad7525deca884aa43f153e801761b`
-- sha256: `ec918468ea7b3ea2377e752fb50de5fb12fec993dcdbecca27d72ca638a43b8b`
+`nas520_6.12-trixie.img.zst` (509 220 521 B):
+- md5: `a584f1ffc6b41f370829081a48cec9bb`
+- sha256: `df6c347618ea6d5048c7d3b7dbb848f1f2e75acdbdf2af4f4f84850a8a677e52`
 
 Unpacked `nas520_6.12-trixie.img` (8 589 934 592 B):
-- sha256: `bf6481afe14de37a16f7652f8e338a9f95ca72ee010fec4919110faca7b1c17f`
+- sha256: `03985600a145ef71e5e6b523fb8ae9dc18e693acced5b04632f9a9620dabb7b8`
 
 `uImage-6.12.118-nas520-full` (3 276 721 B):
 - md5: `95492ff2230b62457b882fe6bc8f4a52`

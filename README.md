@@ -16,7 +16,7 @@ The `kernel-6.12.118-trixie` pre-release contains:
 
 | Asset | Size | Purpose |
 |---|---:|---|
-| `nas520_6.12-trixie.img.zst` | 505 843 753 B | 8 GiB ext4 SD image (Debian 13.8 trixie, NetworkManager, wireguard-tools, bootstrapped modules, Cockpit, hwmon, sensor plugin, backups); resize with `resize2fs` to fill the card |
+| `nas520_6.12-trixie.img.zst` | 509 220 521 B | 8 GiB ext4 SD image (Debian 13.8 trixie, NetworkManager, wireguard-tools, bootstrapped modules, Cockpit 375, PCP metrics, hwmon, sensor plugin, backups); resize with `resize2fs` to fill the card |
 | `uImage-6.12.118-nas520-full` | 3 276 721 B | kernel 6.12.118 #18 for NAND `kernel2` |
 | `SHA256SUMS.trixie`, `MD5SUMS.trixie` | — | checksums |
 
@@ -27,10 +27,11 @@ first boot from a new card is verified on hardware. The older stable
 
 ## Why this image
 
-- **Independent, supported UI:** Cockpit 337 is an upstream open-source project
-  packaged in Debian and updated with normal `apt` security updates, not a
-  custom management app maintained by a single firmware port. Untrash Desk is
-  developed and maintained as part of the UntrashOS port itself.
+- **Independent, supported UI:** Cockpit 375 (from `trixie-backports`) is an
+  upstream open-source project packaged in Debian and updated with normal
+  `apt` security updates, not a custom management app maintained by a single
+  firmware port. Untrash Desk is developed and maintained as part of the
+  UntrashOS port itself.
 - **Standard Debian 13 base:** `apt`, `systemd`, NetworkManager and standard
   Debian packages — no custom management layer; any extra service can be
   installed normally with `apt`.
@@ -160,7 +161,7 @@ Detailed steps, asset checksums and recovery notes are in
 
 ![Cockpit overview on Debian 13 trixie](images/cockpit_ui_nas520_main.png)
 
-Cockpit 337 provides system overview, storage, networking (with `eth0` managed
+Cockpit 375 (from `trixie-backports`) provides system overview, storage, networking (with `eth0` managed
 by NetworkManager and WireGuard support via `wireguard-tools`), accounts,
 services, logs, terminal and PCP-backed metrics history (`pcp`, `pmcd`,
 `pmlogger`). The additional **NAS520 Sensors** page shows:
@@ -196,7 +197,7 @@ family, as of 22 December 2026:
 | Base system | Vendor Linux 3.2.54 + BusyBox | Debian 11 (bullseye) userspace | Debian 13.8 (trixie) userspace | Debian 13 userspace |
 | Kernel / boot | Linux 3.2.54 in NAND | Linux 6.6.84+nas5xx in NAND `kernel2` | Linux **6.12.118 #18** in NAND `kernel2` | Linux 6.6 LTS; loader in `kernel2` kexecs a signed A/B image |
 | Root filesystem | NAND `rootfs2` (UBI) | ext4 on microSD via USB3 | ext4 on microSD via USB3 (`/dev/sda`, 8 GiB compact image + `resize2fs`) | Existing Zyxel volume or dedicated btrfs data area; erofs + dm-verity system image |
-| Web UI | Zyxel vendor web UI | OpenMediaVault + Cockpit | Cockpit 337 (upstream project, Debian packages) + PCP metrics history + **NAS520 Sensors** / hwmon | Untrash Desk (project-specific UI by the UntrashOS port project) |
+| Web UI | Zyxel vendor web UI | OpenMediaVault + Cockpit | Cockpit 375 (upstream project, `trixie-backports`) + PCP metrics history + **NAS520 Sensors** / hwmon | Untrash Desk (project-specific UI by the UntrashOS port project) |
 | Hardware monitoring | Vendor UI only | Legacy OMV/Cockpit tools | `nas520_mcu_hwmon`, working `sensors`, Cockpit temperature / PWM / raw fan tach | Fan control, LEDs, buzzer integrated in Desk |
 | Network / services | Vendor SMB/FTP/Web/… | OMV/Samba stack (legacy) | SSH, Cockpit, NFS/CIFS clients, ksmbd module, netfilter/nftables, bridge/VETH/VLAN/bonding, USB Wi-Fi drivers; OMV/Samba removed | Full Zyxel feature set: SMB/FTP/NFS/WebDAV/DLNA/iSCSI/Time Machine, mesh, ad filter, office/media/cloud apps |
 | Updates / support | Legacy, unsupported | Debian 11 `apt`; upstream README links Mega image | Debian 13 `apt`; maintained release with checksums | Signed GitHub releases with A/B fallback |

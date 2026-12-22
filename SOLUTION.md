@@ -18,7 +18,7 @@ pre-release; see **[RELEASE_TRIXIE.md](RELEASE_TRIXIE.md)**. The stable
 | Userspace | Debian 13.8 (trixie), OMV/Samba removed, apt-managed packages |
 | Root filesystem | ext4 on the whole microSD card via USB3 (`/dev/sda`, no partitions) |
 | Kernel | Linux 6.12.118 #18, uImage in NAND `kernel2` (mtd3); `kernel1` keeps the 6.6 fallback |
-| Management | Cockpit 337 on `:9090`, PCP 6.3.8 metrics history, custom **NAS520 Sensors** page |
+| Management | Cockpit 375 (trixie-backports) on `:9090`, PCP 6.3.8 metrics history, custom **NAS520 Sensors** page |
 | Sensors | hwmon module `nas520_mcu_hwmon` → `/sys/class/hwmon/hwmon0`, working `sensors` |
 | Memory | zram0 256 MiB compressed swap (`lzo-rle`) created at boot |
 | Network | `eth0` DHCP via `NetworkManager` (profile `eth0`, `plugins=keyfile`; `/etc/network/interfaces` only `lo`); `systemd-resolved` DNS; `chrony` NTP |
@@ -31,7 +31,7 @@ pre-release; see **[RELEASE_TRIXIE.md](RELEASE_TRIXIE.md)**. The stable
 
 ![Cockpit overview on Debian 13 trixie](images/cockpit_ui_nas520_main.png)
 
-Cockpit 337 shows `debian-nas running Debian GNU/Linux 13 (trixie)` with the
+Cockpit 375 (from `trixie-backports`) shows `debian-nas running Debian GNU/Linux 13 (trixie)` with the
 standard navigation: Overview, Logs, Storage, Networking, Accounts, Services,
 Navigator, **NAS520 Sensors**, and Terminal. PCP is installed and
 `pmlogger`/`pmcd` provide metrics history from the Overview page.
@@ -162,10 +162,12 @@ back to direct I2C reads.
 - **Release:** Debian 13.8 (trixie), upgraded in place from the cleaned
   Debian 11 image through bookworm; kernel remains in NAND.
 - **Cockpit packages:** `cockpit`, `cockpit-bridge`, `cockpit-ws`,
-  `cockpit-system`, `cockpit-storaged`, `cockpit-networkmanager` (337),
-  `cockpit-navigator`, and `pcp` 6.3.8 (`pmcd` + `pmlogger` active).
-  On Debian 13, Cockpit's metrics history uses the `pcp` package and
-  `python3-pcp` rather than the former `cockpit-pcp` binary package.
+  `cockpit-system`, `cockpit-storaged`, `cockpit-networkmanager`
+  (`375-1~bpo13+1` from `trixie-backports`; source enabled at
+  `/etc/apt/sources.list.d/trixie-backports.list`), `cockpit-navigator`, and
+  `pcp` 6.3.8 (`pmcd` + `pmlogger` active). On Debian 13, Cockpit's metrics
+  history uses the `pcp` package and `python3-pcp` rather than the former
+  `cockpit-pcp` binary package.
 - **Networking:** `NetworkManager` manages `eth0` with DHCP profile `eth0`
   (`/etc/NetworkManager/NetworkManager.conf` uses `plugins=keyfile`);
   `ifupdown` remains enabled only for `lo`. `wpa_supplicant` is unmasked and
@@ -209,6 +211,25 @@ archives. Each archive contains:
 The restore instructions are in `/srv/nand-backup/README.txt` on the backup
 volume.
 
+### Btrfs data storage and archive backup
+
+The board also has two 500 GB HDDs in the SATA bays:
+
+| Device | Role | Layout / mount |
+|---|---|---|
+| `sdb` (ST3500320NS) | internal data | GPT, `sdb1` Btrfs label `DATA`, mounted `/data` (`noatime,compress=zstd:3,space_cache=v2`), subvolumes `archive` and `junk` |
+| `sdd` (WD My Passport, external USB) | archive backup | GPT, `sdd1` Btrfs label `BACKUP`, mounted `/backup`; copy in `/backup/archive` |
+| `sdc` (ST3500320NS) | retired | failing media (763 pending/uncorrectable sectors, failed self-tests, SATA resets); not used |
+
+`archive-backup.timer` runs `/usr/local/sbin/archive-backup.sh` daily at
+03:00: it creates a read-only snapshot of `/data/archive` under
+`/data/.snapshots/` (keeping the 7 newest) and syncs the latest snapshot to
+`/backup/archive` with `rsync -aH --delete`. The root filesystem is listed in
+`/etc/fstab` by UUID so Cockpit Storage shows `sda` as mounted; the public SD
+image ships the backup script/units but leaves the timer disabled until
+`/data` and `/backup` are configured, and does not contain the board's
+data-disk UUIDs.
+
 Rollback material kept on the SD card and host:
 
 - `/var/backups/rootfs-bullseye-20261222.tar.gz` — full pre-upgrade Debian 11
@@ -233,9 +254,10 @@ Rollback material kept on the SD card and host:
 | Wi-Fi / VPN tools | `iw`, `rfkill`, `hostapd`, `wpa_supplicant`, `wireless-regdb`, firmware packages and `wireguard-tools` installed |
 | zram | `/dev/zram0` 256 MiB swap, priority 100 |
 | hwmon / `sensors` | `hwmon0` = `nas520_mcu`, temperature and raw fan tach visible |
-| Cockpit | HTTP 200 on `:9090`; overview and **NAS520 Sensors** pages shown in the screenshots above |
-| PCP | `pmcd` and `pmlogger` active; `pminfo -f kernel.all.load` returns data |
+| Cockpit | 375 (trixie-backports), HTTP 200 on `:9090`; overview and **NAS520 Sensors** pages shown in the screenshots above; `sda` shown mounted in `/` |
+| PCP | `pmcd`, `pmlogger`, `pmie`, `pmproxy` active; `pminfo -f kernel.all.load` returns data |
 | Network / DNS / time | `eth0` managed by NetworkManager (`connected`, DHCP); `getent hosts deb.debian.org` resolves; chrony synchronized; Cockpit Networking sees `eth0` |
+| Data storage | `/data` (Btrfs `DATA`, subvolumes `archive`/`junk`) and `/backup` (Btrfs `BACKUP`) mounted; `archive-backup.timer` active and backup test passed |
 | NAND / UBI | `/srv/nand-backup` (rw) and `/srv/nand-rescue` (ro) mounted; `/proc/mcu_wdt` = 1 |
 | Hardware | MCU temperature `0x26`/`0x27` (38–39 °C), PWM `0x5dc` (30%), `/data` mounted |
 | Backups | NAND archive contains uImage, config, hwmon module, plugin and helper |
