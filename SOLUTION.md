@@ -5,7 +5,7 @@ Zyxel NAS520. It is a complete working setup: Debian 13 runs from microSD,
 the custom kernel boots from NAND, Cockpit provides the web UI, and the board
 MCU is exposed through a standard hwmon driver.
 
-The matching release artifact (compact 8 GiB SD image + kernel #17) is
+The matching release artifact (compact 8 GiB SD image + kernel #18) is
 published in the [`kernel-6.12.118-trixie`](https://github.com/yatotoshka/zyxel_nas520_debian/releases/tag/kernel-6.12.118-trixie)
 pre-release; see **[RELEASE_TRIXIE.md](RELEASE_TRIXIE.md)**. The stable
 `kernel-6.12.118` (#9) release is left untouched.
@@ -17,7 +17,7 @@ pre-release; see **[RELEASE_TRIXIE.md](RELEASE_TRIXIE.md)**. The stable
 | Hardware | Zyxel NAS520 (Mindspeed/Comcerto C2000, 2× Cortex-A9, 1 GiB RAM, 256 MiB NAND) |
 | Userspace | Debian 13.8 (trixie), OMV/Samba removed, apt-managed packages |
 | Root filesystem | ext4 on the whole microSD card via USB3 (`/dev/sda`, no partitions) |
-| Kernel | Linux 6.12.118 #17, uImage in NAND `kernel2` (mtd3); `kernel1` keeps the 6.6 fallback |
+| Kernel | Linux 6.12.118 #18, uImage in NAND `kernel2` (mtd3); `kernel1` keeps the 6.6 fallback |
 | Management | Cockpit 337 on `:9090`, PCP 6.3.8 metrics history, custom **NAS520 Sensors** page |
 | Sensors | hwmon module `nas520_mcu_hwmon` → `/sys/class/hwmon/hwmon0`, working `sensors` |
 | Memory | zram0 256 MiB compressed swap (`lzo-rle`) created at boot |
@@ -62,7 +62,7 @@ environment differ from stock:
 | `mtd0` | 10 MiB | `config` | board configuration |
 | `mtd1` | 10 MiB | `kernel1` | fallback kernel (6.6) |
 | `mtd2` | 110 MiB | `rootfs1` | rescue rootfs (UBI volume `rescue`, ro) |
-| `mtd3` | 10 MiB | `kernel2` | active Linux 6.12.118 #17 uImage |
+| `mtd3` | 10 MiB | `kernel2` | active Linux 6.12.118 #18 uImage |
 | `mtd4` | 110 MiB | `rootfs2` | local backup volume (UBI volume `backup`, rw) |
 | `mtd5` | 6 MiB | `reserved` | reserved |
 
@@ -70,7 +70,7 @@ The bootloader starts the uImage from `kernel2` with the root filesystem on
 `/dev/sda`. The uImage is built from `zImage` + `zyxel-nas520.dtb` with load
 and entry address `0x0f008000`.
 
-### Kernel 6.12.118 #17
+### Kernel 6.12.118 #18
 
 The kernel includes the hardware-verified writable NAND driver port for the
 Comcerto NAND controller, plus the following features enabled for this setup:
@@ -79,14 +79,22 @@ Comcerto NAND controller, plus the following features enabled for this setup:
 |---|---|---|
 | `CONFIG_ZRAM` | built-in (`y`) | compressed swap in RAM, `lzo-rle` |
 | `CONFIG_IKCONFIG`, `CONFIG_IKCONFIG_PROC` | built-in (`y`) | `/proc/config.gz` on the running board |
-| `CONFIG_TUN` | module (`m`) | userspace VPN tunnels |
-| `CONFIG_WIREGUARD` | module (`m`) | WireGuard VPN kernel support |
-| `CONFIG_NFS_FS` | module (`m`) | NFS client |
-| `CONFIG_CIFS` | module (`m`) | SMB/CIFS client |
+| `CONFIG_NETFILTER`, `NF_CONNTRACK`, `NF_NAT`, `NF_TABLES`, `NF_TABLES_INET` | built-in (`y`) | firewall/NAT core (`nft`/`iptables`) |
+| `CONFIG_NFT_*`, `IP_NF_*`, `IP6_NF_*`, `NETFILTER_XT_*` | modules (`m`) | nftables/iptables rules, NAT, masquerade, logging, matches |
+| `CONFIG_BRIDGE`, `VETH`, `MACVLAN`, `IPVLAN`, `VXLAN`, `8021Q`, `BONDING` | modules (`m`) | containers, virtual networks, VLAN/bonding |
+| `CONFIG_NET_SCHED`, `IP_ADVANCED_ROUTER`, `IP_MULTIPLE_TABLES` | core (`y`), schedulers (`m`) | QoS/tc and policy routing |
+| `CONFIG_TUN`, `CONFIG_WIREGUARD` | modules (`m`) | userspace VPN / WireGuard |
+| `CONFIG_CFG80211`, `CONFIG_MAC80211`, `CONFIG_RFKILL` | modules/`y` | Wi-Fi stack and rfkill |
+| `CONFIG_ATH9K_HTC`, `MT76x0U`, `MT76x2U`, `MT7921U`, `MT7601U`, `RT2800USB`, `RTL8XXXU`, `RTW88_*U`, `BRCMFMAC` | modules (`m`) | USB Wi-Fi adapters (firmware packages installed) |
+| `CONFIG_NFS_FS`, `CONFIG_CIFS`, `CONFIG_SMB_SERVER` | modules (`m`) | NFS/CIFS clients and ksmbd SMB server |
+| `CONFIG_SQUASHFS`, `CONFIG_EROFS_FS` | modules (`m`) | read-only filesystems/containers |
+| `CONFIG_THERMAL`, `CONFIG_THERMAL_OF`, `CONFIG_KALLSYMS` | built-in (`y`) | thermal framework and readable kernel traces |
+| `CONFIG_CRYPTO_LZ4`, `CONFIG_CRYPTO_LZ4HC` | modules (`m`) | faster zram compression |
 
-The module tree is installed in `/lib/modules/6.12.118`. The additional
-modules load with `modprobe tun`, `modprobe wireguard`, `modprobe nfs`, and
-`modprobe cifs`.
+The module tree is installed in `/lib/modules/6.12.118`. Additional modules
+load with `modprobe nft_*`, `modprobe bridge`, `modprobe veth`,
+`modprobe cfg80211`, `modprobe ath9k_htc`, `modprobe tun`,
+`modprobe wireguard`, `modprobe nfs`, `modprobe cifs`, and `modprobe ksmbd`.
 
 ### zram swap
 
@@ -212,10 +220,12 @@ Rollback material kept on the SD card and host:
 
 | Check | Result |
 |---|---|
-| Release / kernel | Debian 13.8 (trixie), `uname -r` = `6.12.118`, `uname -v` = `#17 SMP` |
+| Release / kernel | Debian 13.8 (trixie), `uname -r` = `6.12.118`, `uname -v` = `#18 SMP` |
 | `systemctl --failed` | empty |
 | Core services | ssh, networking, systemd-resolved, chrony, cockpit, pmcd, pmlogger, node_exporter, prometheus, smartmontools, nas-ubi, nas-rtc-sync, watchdog, nas-watchdog — active |
-| `/proc/config.gz` | present; zram, IKCONFIG, TUN, WireGuard, NFS, CIFS as described |
+| `/proc/config.gz` | present; netfilter/NF_TABLES=y, zram, IKCONFIG, TUN, WireGuard, NFS/CIFS, Wi-Fi stack as described |
+| Firewall / networking | `nft` and `iptables` work; bridge/VETH test devices created and removed; all Wi-Fi USB driver modules load |
+| Wi-Fi packages | `iw`, `rfkill`, `hostapd`, `wpa_supplicant`, `wireless-regdb` and firmware packages installed |
 | zram | `/dev/zram0` 256 MiB swap, priority 100 |
 | hwmon / `sensors` | `hwmon0` = `nas520_mcu`, temperature and raw fan tach visible |
 | Cockpit | HTTP 200 on `:9090`; overview and **NAS520 Sensors** pages shown in the screenshots above |

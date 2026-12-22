@@ -1,8 +1,8 @@
-# Zyxel NAS520 — Debian 13 (trixie) on microSD, kernel 6.12.118 #17 in NAND
+# Zyxel NAS520 — Debian 13 (trixie) on microSD, kernel 6.12.118 #18 in NAND
 
 Final setup for the Zyxel NAS520 (Mindspeed/Comcerto C2000, 2× Cortex-A9): Debian
 13 runs from a microSD card connected over USB3, while the custom Linux
-**6.12.118 #17** kernel boots from NAND `kernel2` via the stock barebox
+**6.12.118 #18** kernel boots from NAND `kernel2` via the stock barebox
 bootloader.
 
 - **Release artifact:** [kernel-6.12.118-trixie](https://github.com/yatotoshka/zyxel_nas520_debian/releases/tag/kernel-6.12.118-trixie) — compact SD image + kernel uImage + checksums.
@@ -16,11 +16,11 @@ The `kernel-6.12.118-trixie` pre-release contains:
 
 | Asset | Size | Purpose |
 |---|---:|---|
-| `nas520_6.12-trixie.img.zst` | 551 156 938 B | 8 GiB ext4 SD image (Debian 13.8 trixie, bootstrapped modules, Cockpit, hwmon, sensor plugin, backups); resize with `resize2fs` to fill the card |
-| `uImage-6.12.118-nas520-zram-vpn` | 2 844 809 B | kernel 6.12.118 #17 for NAND `kernel2` |
+| `nas520_6.12-trixie.img.zst` | 593 224 282 B | 8 GiB ext4 SD image (Debian 13.8 trixie, bootstrapped modules, Cockpit, hwmon, sensor plugin, backups); resize with `resize2fs` to fill the card |
+| `uImage-6.12.118-nas520-full` | 3 276 721 B | kernel 6.12.118 #18 for NAND `kernel2` |
 | `SHA256SUMS.trixie`, `MD5SUMS.trixie` | — | checksums |
 
-Kernel 6.12.118 #17 and the trixie userspace were hardware-verified on the
+Kernel 6.12.118 #18 and the trixie userspace were hardware-verified on the
 NAS520. The freshly written SD image is published as a pre-release until its
 first boot from a new card is verified on hardware. The older stable
 `kernel-6.12.118` (#9) release remains available on GitHub Releases.
@@ -36,7 +36,7 @@ Zyxel firmware. You need:
 - an Ethernet cable from the NAS to your laptop (or a reachable router) and
   a **TFTP server** on the laptop/network;
 - the release assets `nas520_6.12-trixie.img.zst` and
-  `uImage-6.12.118-nas520-zram-vpn`.
+  `uImage-6.12.118-nas520-full`.
 
 You do **not** boot the stock Linux or use its SSH shell. On power-on the
 stock bootloader (barebox) is interrupted over UART, and the kernel and
@@ -56,7 +56,7 @@ barebox environment are configured from its console.
    ```sh
    sudo zypper in atftp
    sudo mkdir -p /srv/tftpboot
-   sudo cp uImage-6.12.118-nas520-zram-vpn /srv/tftpboot/
+   sudo cp uImage-6.12.118-nas520-full /srv/tftpboot/
    sudo systemctl enable --now atftpd.socket
    ```
    Note the laptop IP address (example: `192.168.1.10`).
@@ -74,7 +74,7 @@ barebox environment are configured from its console.
    Barebox-C2K >/ eth0.serverip=<laptop-ip>
    Barebox-C2K >/ dhcp
    Barebox-C2K >/ ping <laptop-ip>
-   Barebox-C2K >/ update -t kernel2 -d nand -m tftp -f uImage-6.12.118-nas520-zram-vpn -c
+   Barebox-C2K >/ update -t kernel2 -d nand -m tftp -f uImage-6.12.118-nas520-full -c
    ```
    Use the MAC address printed on the NAS label/stock environment.
    `eth0` is the LAN port that works in barebox (`eth0`/PHY4); if the link
@@ -126,7 +126,7 @@ already configured. Resolve the partition by name (in Linux 6.12 `kernel2` is
 ```sh
 MTD=$(awk '$4 ~ /"kernel2"/ {gsub(":","",$1); sub("mtd","",$1); print $1; exit}' /proc/mtd)
 sudo flash_erase /dev/mtd$MTD 0 0
-sudo nandwrite -p /dev/mtd$MTD uImage-6.12.118-nas520-zram-vpn
+sudo nandwrite -p /dev/mtd$MTD uImage-6.12.118-nas520-full
 ```
 
 From barebox, use the `update -t kernel2 ...` command from step 4 above.
@@ -169,8 +169,8 @@ network/sysctl configuration, NAND backups and rollback material.
 | SoC | Mindspeed C2000 (`fsl,ls1024a`), 2× Cortex-A9 |
 | RAM | 1 GiB |
 | Storage | microSD via USB3 as `/dev/sda`; 256 MiB NAND for bootloader and kernel |
-| Kernel | Linux 6.12.118 #17, uImage in NAND `kernel2`, load/entry `0x0f008000` |
-| Kernel features | writable NAND driver, zram (`lzo-rle`), `/proc/config.gz`, TUN, WireGuard, NFS client, CIFS |
+| Kernel | Linux 6.12.118 #18, uImage in NAND `kernel2`, load/entry `0x0f008000` |
+| Kernel features | writable NAND driver, zram (`lzo-rle`), `/proc/config.gz`, netfilter/NF_TABLES + nft/iptables, bridge/VETH/VLAN/bonding/QoS, TUN/WireGuard, NFS/CIFS/ksmbd, USB Wi-Fi drivers, thermal, LZ4 |
 | Management | SSH (`admin` / `lol`), Cockpit `https://<nas-ip>:9090` |
 | Backups | NAND UBI volumes `backup`/`rescue`, daily `nand-backup.timer`; zram 256 MiB swap |
 

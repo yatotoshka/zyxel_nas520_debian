@@ -1,11 +1,11 @@
-# NAS520 image: Debian 13 (trixie) + kernel 6.12.118 (#17)
+# NAS520 image: Debian 13 (trixie) + kernel 6.12.118 (#18)
 
 Cleaned microSD image and matching kernel for Zyxel NAS520 (Comcerto C2000).
 The image is built from the hardware-verified Debian 13.8 (trixie) system
 described in [SOLUTION.md](https://github.com/yatotoshka/zyxel_nas520_debian/blob/main/SOLUTION.md),
-with Linux **6.12.118 #17** for NAND `kernel2` and all board fixes.
+with Linux **6.12.118 #18** for NAND `kernel2` and all board fixes.
 
-> **Testing status:** kernel 6.12.118 #17 is hardware-verified on the NAS520
+> **Testing status:** kernel 6.12.118 #18 is hardware-verified on the NAS520
 > (boot, NAND, networking, zram, hwmon/`sensors`, Cockpit/PCP, NAND backups).
 > The userspace image is assembled from the hardware-verified Debian 13.8
 > rootfs, sanitized, and checked with `e2fsck -f -y`; **first boot of the
@@ -19,8 +19,8 @@ with Linux **6.12.118 #17** for NAND `kernel2` and all board fixes.
 
 | File | Size | Purpose |
 |---|---|---|
-| `nas520_6.12-trixie.img.zst` | 551 156 938 B (≈526 MiB) | compact 8 GiB ext4 SD image: Debian 13.8 trixie, Kernel 6.12 modules, Cockpit + PCP + NAS520 Sensors, hwmon module, NAND backup tooling; grow with `resize2fs` |
-| `uImage-6.12.118-nas520-zram-vpn` | 2 844 809 B | kernel 6.12.118 #17 for NAND `kernel2` (load/entry `0x0f008000`) |
+| `nas520_6.12-trixie.img.zst` | 593 224 282 B (≈566 MiB) | compact 8 GiB ext4 SD image: Debian 13.8 trixie, kernel 6.12 modules, Cockpit + PCP + NAS520 Sensors, hwmon module, Wi-Fi/netfilter/container support, NAND backup tooling; grow with `resize2fs` |
+| `uImage-6.12.118-nas520-full` | 3 276 721 B | kernel 6.12.118 #18 for NAND `kernel2` (load/entry `0x0f008000`) |
 | `SHA256SUMS.trixie`, `MD5SUMS.trixie` | — | checksums of the above assets |
 
 The compressed image expands to an 8 GiB raw ext4 filesystem with **no
@@ -62,24 +62,39 @@ larger card, grow the filesystem with `resize2fs` (see Installation below).
   `/srv/nand-backup` and `/srv/nand-rescue` mount points for the NAND UBI
   volumes; `nas-ubi.service`, `nand-backup.service`/`nand-backup.timer` and
   `/usr/local/sbin/nand-backup.sh` installed.
+- **Firewall / containers / Wi-Fi**: `nftables` and `iptables` userspace
+  installed; `bridge`, `veth`, `macvlan`, `ipvlan`, `vxlan`, `8021q`, `bonding`,
+  `squashfs`, `erofs`, `ksmbd` modules included; `iw`, `rfkill`, `hostapd`,
+  `wpa_supplicant`, `wireless-regdb` and firmware packages (`firmware-ath9k-htc`,
+  `firmware-mediatek`, `firmware-misc-nonfree`, `firmware-brcm80211`,
+  `firmware-realtek`) installed for USB Wi-Fi adapters.
 - **Security defaults**: `admin` / `lol`, passwordless `sudo` for `admin`;
   SSH host keys, `/etc/machine-id` and Cockpit TLS certificates are generated
   on first boot; old host keys, certificates, logs, shell histories, personal
-  state and Prometheus/Grafana Cloud credentials are **not** present in the
-  image. The shipped `prometheus.yml` only scrapes local `node_exporter`; add
-  your own `remote_write` credentials if needed.
+  state, VPN client profiles and Prometheus/Grafana Cloud credentials are
+  **not** present in the image. The shipped `prometheus.yml` only scrapes local
+  `node_exporter`; add your own `remote_write` credentials if needed.
 - Legacy stock leftovers with personal/device identifiers (`oldroot`, old
   `fw` kernel unpack, OMV/Salt pillar, HDD UUID mount directories) were
   removed; `/firmware/sbin` tools needed by the board scripts are kept.
 
-### Kernel 6.12.118 #17
+### Kernel 6.12.118 #18
 
 Built from the verified writable-NAND 6.12 port with additional features:
 
-- `CONFIG_ZRAM=y` (+ `ZSMALLOC=y`, `lzo-rle`);
-- `CONFIG_IKCONFIG=y`, `CONFIG_IKCONFIG_PROC=y` (`/proc/config.gz`);
-- `CONFIG_TUN=m`, `CONFIG_WIREGUARD=m`;
-- `CONFIG_NFS_FS=m`, `CONFIG_CIFS=m` — modules in `/lib/modules/6.12.118`.
+- `CONFIG_NETFILTER=y`, `CONFIG_NF_CONNTRACK=y`, `CONFIG_NF_NAT=y`,
+  `CONFIG_NF_TABLES=y`, `CONFIG_NF_TABLES_INET=y` — core firewall/NAT;
+- `nft_*` and `iptables` (IPv4/IPv6) match/target modules, QoS schedulers
+  (`fq_codel`, `htb`), policy routing, VLAN (`8021q`), bonding, bridge/VETH,
+  MACVLAN/IPVLAN/VXLAN — `/lib/modules/6.12.118`;
+- Wi-Fi stack `CFG80211=m`, `MAC80211=m`, `RFKILL=y` and USB drivers
+  `ath9k_htc`, `mt76x0u`, `mt76x2u`, `mt7921u`, `mt7601u`, `rt2800usb`,
+  `rtl8xxxu`, `rtw88_8822bu`/`8821cu`/`8723du`/`8822cu`, `brcmfmac`;
+- `SQUASHFS=m`, `EROFS_FS=m`, `SMB_SERVER=m` (ksmbd), `NFS_FS=m`, `CIFS=m`;
+- `CONFIG_ZRAM=y` (+ `ZSMALLOC=y`, `lzo-rle`), `CONFIG_IKCONFIG=y`,
+  `CONFIG_IKCONFIG_PROC=y` (`/proc/config.gz`), `CONFIG_TUN=m`,
+  `CONFIG_WIREGUARD=m`, `CONFIG_THERMAL=y`, `CONFIG_KALLSYMS=y`,
+  `CONFIG_CRYPTO_LZ4=m`, `CONFIG_CRYPTO_LZ4HC=m`.
 
 The kernel is flashed into NAND `kernel2`; NAND `kernel1` keeps the 6.6
 fallback. The 6.6 kernel/initrd files in `/boot` and their modules are kept
@@ -107,7 +122,7 @@ two release assets.
    ```sh
    sudo zypper in atftp
    sudo mkdir -p /srv/tftpboot
-   sudo cp uImage-6.12.118-nas520-zram-vpn /srv/tftpboot/
+   sudo cp uImage-6.12.118-nas520-full /srv/tftpboot/
    sudo systemctl enable --now atftpd.socket
    ```
    Note the laptop IP address (for example `192.168.1.10`), connect the NAS
@@ -125,7 +140,7 @@ two release assets.
    Barebox-C2K >/ eth0.serverip=<laptop-ip>
    Barebox-C2K >/ dhcp
    Barebox-C2K >/ ping <laptop-ip>
-   Barebox-C2K >/ update -t kernel2 -d nand -m tftp -f uImage-6.12.118-nas520-zram-vpn -c
+   Barebox-C2K >/ update -t kernel2 -d nand -m tftp -f uImage-6.12.118-nas520-full -c
    ```
    Use the MAC address from the NAS label/stock environment. If the link does
    not come up, run `switch init` and check `phy stat`. Only `kernel2` is
@@ -174,7 +189,7 @@ the number):
 ```sh
 MTD=$(awk '$4 ~ /"kernel2"/ {gsub(":","",$1); sub("mtd","",$1); print $1; exit}' /proc/mtd)
 sudo flash_erase /dev/mtd$MTD 0 0
-sudo nandwrite -p /dev/mtd$MTD uImage-6.12.118-nas520-zram-vpn
+sudo nandwrite -p /dev/mtd$MTD uImage-6.12.118-nas520-full
 ```
 From barebox, use the `update -t kernel2 ...` command above.
 
@@ -191,16 +206,16 @@ From barebox, use the `update -t kernel2 ...` command above.
 
 ## Checksums
 
-`nas520_6.12-trixie.img.zst` (551 156 938 B):
-- md5: `5ab29df3e499061e5847d022d1b2740d`
-- sha256: `62ed1156f5c6e0842d20ec9003dcc9e67917f4ad15ac571f3e798ae5d7a17318`
+`nas520_6.12-trixie.img.zst` (593 224 282 B):
+- md5: `39e7ed0ef255461127fa446a8fb8380f`
+- sha256: `21e5758ebec3d1c677e5909af546db0370c0534706f58f6e21f2f37c62672289`
 
 Unpacked `nas520_6.12-trixie.img` (8 589 934 592 B):
-- sha256: `368ef41bc43d48f35aa45343f8a18c3fb9cb4996c21772af0e77f6d738088139`
+- sha256: `074f3cea9974f3b6a226bd8e5629635ab1365208aee5d59c1487c88039f4a754`
 
-`uImage-6.12.118-nas520-zram-vpn` (2 844 809 B):
-- md5: `3538d60512b523272b1b25292544d8d1`
-- sha256: `95642df2d0ded5f6a697fbeddb06582e1647122f00e7985d40a07d8f6c5ed5a2`
+`uImage-6.12.118-nas520-full` (3 276 721 B):
+- md5: `95492ff2230b62457b882fe6bc8f4a52`
+- sha256: `e23e6befc804c43972229389be0457adabf0baf7f43258a120caac2605a7456a`
 
 Verify from the release assets directory:
 ```sh
