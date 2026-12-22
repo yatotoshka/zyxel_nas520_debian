@@ -19,7 +19,7 @@ with Linux **6.12.118 #18** for NAND `kernel2` and all board fixes.
 
 | File | Size | Purpose |
 |---|---|---|
-| `nas520_6.12-trixie.img.zst` | 593 230 990 B (≈566 MiB) | compact 8 GiB ext4 SD image: Debian 13.8 trixie, kernel 6.12 modules, Cockpit + PCP + NAS520 Sensors, hwmon module, Wi-Fi/netfilter/container support, NAND backup tooling; grow with `resize2fs` |
+| `nas520_6.12-trixie.img.zst` | 593 549 075 B (≈566 MiB) | compact 8 GiB ext4 SD image: Debian 13.8 trixie, kernel 6.12 modules, Cockpit + PCP + NAS520 Sensors, hwmon module, Wi-Fi/netfilter/container support, NAND backup tooling; grow with `resize2fs` |
 | `uImage-6.12.118-nas520-full` | 3 276 721 B | kernel 6.12.118 #18 for NAND `kernel2` (load/entry `0x0f008000`) |
 | `SHA256SUMS.trixie`, `MD5SUMS.trixie` | — | checksums of the above assets |
 
@@ -33,6 +33,7 @@ larger card, grow the filesystem with `resize2fs` (see Installation below).
 
 - **Debian GNU/Linux 13.8 (trixie)**, armhf, upgraded from the cleaned Debian 11
   image through bookworm; OMV/Samba/Salt/nginx/PHP and old 3.2 kernels removed.
+- Filesystem tools: `e2fsprogs`, `dosfstools`, `exfatprogs`, `ntfs-3g`, `xfsprogs`, `f2fs-tools`, `btrfs-progs`.
 - **Cockpit 337** with `cockpit-system`, `cockpit-storaged`,
   `cockpit-networkmanager`, `cockpit-navigator`, and **PCP 6.3.8** (`pmcd` +
   `pmlogger` active; metrics history works in Cockpit).
@@ -206,12 +207,12 @@ From barebox, use the `update -t kernel2 ...` command above.
 
 ## Checksums
 
-`nas520_6.12-trixie.img.zst` (593 230 990 B):
-- md5: `7bfd8d02ff3e45ad0c20231ba3047e75`
-- sha256: `f712b694eb37520e05369294838adf9f95569f42627198cd80ee7749ac26dfdf`
+`nas520_6.12-trixie.img.zst` (593 549 075 B):
+- md5: `104f517b795e793dd93360dab3885bd0`
+- sha256: `1eea5d5bd8a2e65e75d9f065f8e800c58b12a7d793a58720fa2956f0cd18d89e`
 
 Unpacked `nas520_6.12-trixie.img` (8 589 934 592 B):
-- sha256: `6918ccfe5a119b74e702618278cc4b468887cff9da345935deb66c3166c0cef6`
+- sha256: `c171f7ffed624615c7a6c7c649609494cd127e7f285af7cb8a670b66bd3cd0fc`
 
 `uImage-6.12.118-nas520-full` (3 276 721 B):
 - md5: `95492ff2230b62457b882fe6bc8f4a52`
