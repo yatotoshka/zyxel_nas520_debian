@@ -18,7 +18,8 @@ enabled, then boots it on `qemu-system-arm -M virt`.
   modules and `tests/*.sh`; expects `BUSYBOX_ARMHF` (set by Dockerfile to
   `/opt/busybox-armhf/usr/bin/busybox`).
 * `run-tests.sh` — boots QEMU, captures serial output, checks markers and
-  writes `dist/qemu-test.log`.
+  writes the log to `qemu-test.log` in the repository root (override with
+  `QEMU_LOG`); it is a CI artifact only and never a release asset.
 * `tests/*.sh` — guest shell tests, executed in lexical order. Each test
   must exit 0 on success and non-zero on failure. New tests are picked up
   automatically.

@@ -26,8 +26,15 @@ uimage_info="$(mkimage -l "$DIST/uImage-${KERNEL_VERSION}-nas520-full")"
 grep -qiE 'Load Address: (0x)?0f008000' <<<"$uimage_info"
 size=$(stat -c%s "$DIST/uImage-${KERNEL_VERSION}-nas520-full")
 (( size < 9 * 1024 * 1024 )) || { echo "uImage exceeds 9 MiB: $size" >&2; exit 1; }
-# firmware archive must contain all four blobs + manifest
-fw_list="$(tar -tJf "$DIST/firmware-pfe-c2000.tar.xz")"
-grep -qx 'pfe-c2000/class_c2000.elf' <<<"$fw_list"
-grep -qx 'pfe-c2000/SHA256SUMS' <<<"$fw_list"
+# firmware archive: extract to a scratch dir and verify all four blobs + manifest
+fw_stage="$(mktemp -d)"
+trap 'rm -rf "$fw_stage"' EXIT
+tar -xJf "$DIST/firmware-pfe-c2000.tar.xz" -C "$fw_stage"
+for fw in class_c2000.elf tmu_c2000.elf util_c2000.elf util_c2000_revA0.elf SHA256SUMS; do
+    [[ -s "$fw_stage/pfe-c2000/$fw" ]] || { echo "MISSING/empty firmware file: pfe-c2000/$fw" >&2; exit 1; }
+done
+(
+    cd "$fw_stage/pfe-c2000"
+    sha256sum -c SHA256SUMS
+)
 echo "package checks passed ($DIST)"

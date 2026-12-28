@@ -173,17 +173,19 @@ services, logs, terminal and PCP-backed metrics history (`pcp`, `pmcd`,
 - raw MCU tachometer register and system load/uptime.
 
 The kernel module `nas520_mcu_hwmon` also exposes `/sys/class/hwmon/hwmon0`
-(`nas520_mcu`) so the standard `sensors` command works:
+(`nas520_mcu`) so the standard `sensors` command shows the board temperature:
 
 ```text
 nas520_mcu-i2c-0-0a
 Adapter: i2c-ls1024a
-Fan tach raw (MCU 0x08):   51 RPM
 Board (MCU):              +38.0°C
 ```
 
-The raw tachometer register is labelled as raw; its conversion to RPM is not
-documented. See [SOLUTION.md](SOLUTION.md) for the complete architecture,
+The raw MCU tachometer byte is available as the read-only custom attribute
+`/sys/class/hwmon/hwmon0/fan1_raw`. It is deliberately not exposed as the
+standard hwmon `fan1_input` (hwmon fan values are RPM) because its conversion
+to RPM is not documented, so `sensors` does not show a fan speed. See
+[SOLUTION.md](SOLUTION.md) for the complete architecture,
 network/sysctl configuration, NAND backups and rollback material.
 
 ## Comparison

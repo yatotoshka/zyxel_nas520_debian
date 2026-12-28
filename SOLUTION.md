@@ -7,8 +7,9 @@ MCU is exposed through a standard hwmon driver.
 
 The matching release artifact (compact 8 GiB SD image + kernel #19) is
 published in the [`kernel-6.12.118-trixie`](https://github.com/yatotoshka/zyxel_nas520_debian/releases/tag/kernel-6.12.118-trixie)
-pre-release; see **[RELEASE_TRIXIE.md](RELEASE_TRIXIE.md)**. The stable
-`kernel-6.12.118` (#9) release is left untouched.
+release; see **[RELEASE_TRIXIE.md](RELEASE_TRIXIE.md)**. Published releases
+are never modified or overwritten, so the stable `kernel-6.12.118` (#9)
+release remains untouched as well.
 
 ## At a glance
 
@@ -135,8 +136,14 @@ on adapter `i2c-0`:
 - `/sys/class/hwmon/hwmon0/name` = `nas520_mcu`
 - `/sys/class/hwmon/hwmon0/temp1_input` — millidegrees Celsius
 - `/sys/class/hwmon/hwmon0/temp1_label` = `Board (MCU)`
-- `/sys/class/hwmon/hwmon0/fan1_input` — raw MCU tachometer byte
-- `/sys/class/hwmon/hwmon0/fan1_label` = `Fan tach raw (MCU 0x08)`
+- `/sys/class/hwmon/hwmon0/fan1_raw` — raw MCU tachometer byte (read-only
+  custom attribute, not a standard hwmon fan channel)
+
+The raw tachometer byte is deliberately not exposed as the standard hwmon
+`fan1_input`: hwmon fan values are RPM, and the conversion from the raw MCU
+register to RPM is not documented, so publishing the byte as RPM would be
+misleading. As a result `sensors` shows only the temperature; the raw byte is
+read directly from `fan1_raw`.
 
 The module is installed in `/lib/modules/6.12.118/extra/nas520_mcu_hwmon.ko`
 and loaded automatically via `/etc/modules-load.d/nas520-mcu-hwmon.conf`
@@ -145,23 +152,22 @@ and loaded automatically via `/etc/modules-load.d/nas520-mcu-hwmon.conf`
 ```text
 nas520_mcu-i2c-0-0a
 Adapter: i2c-ls1024a
-Fan tach raw (MCU 0x08):   51 RPM
 Board (MCU):              +38.0°C
 ```
 
 > The MCU `0x08` register is a raw tachometer value; its conversion to RPM is
-> not documented. The label explicitly marks it as raw. The fan PWM is fixed
-> at 30% by the kernel (`nas-pwms`, `0x9045802C = 0x5dc`), which corresponds
-> to roughly 1200 rpm on this unit.
+> not documented. Read it directly from `fan1_raw` (e.g. `0x33` ≈ 51). The
+> fan PWM is fixed at 30% by the kernel (`nas-pwms`, `0x9045802C = 0x5dc`),
+> which corresponds to roughly 1200 rpm on this unit.
 
 ### Cockpit Sensors page
 
 The plugin is installed in `/usr/share/cockpit/nas520/` and appears in the
 Cockpit menu as **NAS520 Sensors**. Its helper
 `/usr/local/sbin/nas520-sensors` prefers `/sys/class/hwmon/hwmon0` for
-temperature and fan tach, reads PWM from `mmiotool -r 0x9045802C`, and returns
-JSON for the web page. If the hwmon module is not loaded, the helper falls
-back to direct I2C reads.
+temperature and the raw fan tach byte (`fan1_raw`), reads PWM from
+`mmiotool -r 0x9045802C`, and returns JSON for the web page. If the hwmon
+module is not loaded, the helper falls back to direct I2C reads.
 
 ## Debian userspace and services
 
@@ -286,7 +292,7 @@ Rollback material kept on the SD card and host:
 | Firewall / networking | `nft` and `iptables` work; bridge/VETH test devices created and removed; all Wi-Fi USB driver modules load |
 | Wi-Fi / VPN tools | `iw`, `rfkill`, `hostapd`, `wpa_supplicant`, `wireless-regdb`, firmware packages and `wireguard-tools` installed |
 | zram | `/dev/zram0` 256 MiB swap, priority 100 |
-| hwmon / `sensors` | `hwmon0` = `nas520_mcu`, temperature and raw fan tach visible |
+| hwmon / `sensors` | `hwmon0` = `nas520_mcu`; `sensors` shows the temperature, raw fan tach available as `fan1_raw` |
 | Cockpit | 375 (trixie-backports), HTTP 200 on `:9090`; overview and **NAS520 Sensors** pages shown in the screenshots above; `sda` shown mounted in `/` |
 | PCP | `pmcd`, `pmlogger`, `pmie`, `pmproxy` active; `pminfo -f kernel.all.load` returns data |
 | Network / DNS / time | `eth0` managed by NetworkManager (`connected`, DHCP); `getent hosts deb.debian.org` resolves; chrony synchronized; Cockpit Networking sees `eth0` |

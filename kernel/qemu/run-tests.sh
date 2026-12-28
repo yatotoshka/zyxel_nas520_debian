@@ -4,9 +4,11 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 KERNEL_VERSION="6.12.118"
 WORK_DIR="${WORK_DIR:-$ROOT/.build}"
-DIST_DIR="${DIST_DIR:-$ROOT/dist}"
 QEMU_TIMEOUT="${QEMU_TIMEOUT:-120}"
 QEMU_BIN="${QEMU_BIN:-qemu-system-arm}"
+# Test log lives outside dist/ so it is never uploaded as a release asset.
+# In CI the default lands on the mounted repo checkout and survives the container.
+QEMU_LOG="${QEMU_LOG:-$ROOT/qemu-test.log}"
 
 command -v "$QEMU_BIN" >/dev/null || { echo "qemu-system-arm not installed" >&2; exit 1; }
 
@@ -19,8 +21,7 @@ WORK_DIR="$WORK_DIR" bash "$ROOT/kernel/qemu/build-initramfs.sh" "$initrd"
 image="$WORK_DIR/build-qemu/arch/arm/boot/zImage"
 [[ -f "$image" ]] || { echo "test kernel zImage missing: $image" >&2; exit 1; }
 
-mkdir -p "$DIST_DIR"
-qlog="$DIST_DIR/qemu-test.log"
+qlog="$QEMU_LOG"
 : > "$qlog"
 
 log "booting QEMU virt (timeout ${QEMU_TIMEOUT}s)"

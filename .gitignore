@@ -15,3 +15,6 @@ __pycache__/
 .build/
 .cache/
 dist/
+
+# QEMU test log (diagnostic, not a release asset)
+/qemu-test.log

@@ -111,8 +111,11 @@ still require a hardware smoke test on the NAS before a release.
 * The same workflow's `release` job runs automatically on tags matching
   `kernel-*` (except the historical stable tag `kernel-6.12.118`): it
   publishes `dist/*` to the GitHub Release for that tag. Tags ending in
-  `-trixie` are published as pre-releases. The old stable release and its
-  assets are never modified.
+  `-rc*` (for example `kernel-6.12.119-rc1`) are published as pre-releases.
+  Already published releases are never modified: if a release already exists
+  for the tag, the job fails with an error instead of re-uploading assets.
+  The QEMU test log (`qemu-test.log` in the repository root) is uploaded as
+  a separate CI artifact and is not part of the release assets.
 
 Workflows run only with `GITHUB_TOKEN`; pull requests cannot publish
 releases. Enable branch protection and require the CI job before merging.

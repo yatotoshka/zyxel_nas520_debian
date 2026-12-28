@@ -28,6 +28,12 @@ incorporates work from:
   * nas520_mcu_hwmon — Zyxel NAS520 MCU hwmon module (GPL-2.0).
 
 All original copyright and license notices in individual files are retained.
+The `kernel/patches/6.12.118-license-headers.patch` additionally adds SPDX
+license identifiers to three upstream headers that lacked them
+(`drivers/pfe/c2000/config.h`, `drivers/pfe_ctrl/version.h`,
+`drivers/phy/freescale/phy-ls1024a-serdes.h`); each identifier matches the
+license of the containing driver/subsystem, and no original notices are
+modified.
 
 Non-GPL firmware
 ----------------

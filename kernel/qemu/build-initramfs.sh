@@ -45,23 +45,27 @@ mount -t proc proc /proc 2>/dev/null || true
 mount -t sysfs sysfs /sys 2>/dev/null || true
 mount -t devtmpfs devtmpfs /dev 2>/dev/null || true
 mkdir -p /tmp
-mount -t tmpfs tmpfs /tmp 2>/dev/null || true
 echo "QEMU-TEST-BEGIN"
-uname -a
 pass=0
 fail=0
-for t in /tests/*.sh; do
-    [ -f "$t" ] || continue
-    name="${t##*/}"
-    echo "QEMU-TEST-RUN $name"
-    if /bin/sh "$t"; then
-        echo "QEMU-TEST-PASS $name"
-        pass=$((pass + 1))
-    else
-        echo "QEMU-TEST-FAIL $name"
-        fail=$((fail + 1))
-    fi
-done
+if mount -t tmpfs tmpfs /tmp; then
+    uname -a
+    for t in /tests/*.sh; do
+        [ -f "$t" ] || continue
+        name="${t##*/}"
+        echo "QEMU-TEST-RUN $name"
+        if /bin/sh "$t"; then
+            echo "QEMU-TEST-PASS $name"
+            pass=$((pass + 1))
+        else
+            echo "QEMU-TEST-FAIL $name"
+            fail=$((fail + 1))
+        fi
+    done
+else
+    echo "FATAL: cannot mount tmpfs on /tmp"
+    fail=$((fail + 1))
+fi
 echo "QEMU-TEST-RESULT pass=$pass fail=$fail"
 if [ "$fail" -eq 0 ]; then
     echo "QEMU-TEST-ALL-PASS"

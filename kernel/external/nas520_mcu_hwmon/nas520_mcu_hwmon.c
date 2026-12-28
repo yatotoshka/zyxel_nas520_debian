@@ -7,12 +7,20 @@
  *   reg 0x08 - fan tachometer raw register
  *
  * The MCU is only read by this driver.
+ *
+ * The tachometer register is exposed as a custom read-only sysfs attribute
+ * `fan1_raw` on the hwmon device, NOT as the standard hwmon `fan1_input`:
+ * standard hwmon fan values are RPM, and the conversion from the raw MCU
+ * tachometer byte to RPM is not documented, so publishing the raw byte as
+ * RPM would be misleading. Only the temperature is exposed through the
+ * standard hwmon channels.
  */
 #include <linux/err.h>
 #include <linux/hwmon.h>
 #include <linux/i2c.h>
 #include <linux/init.h>
 #include <linux/module.h>
+#include <linux/sysfs.h>
 
 #define NAS520_MCU_I2C_BUS	0
 #define NAS520_MCU_ADDR		0x0a
@@ -26,10 +34,6 @@ static umode_t nas520_is_visible(const void *drvdata,
 	switch (type) {
 	case hwmon_temp:
 		if (attr == hwmon_temp_input || attr == hwmon_temp_label)
-			return 0444;
-		break;
-	case hwmon_fan:
-		if (attr == hwmon_fan_input || attr == hwmon_fan_label)
 			return 0444;
 		break;
 	default:
@@ -53,14 +57,6 @@ static int nas520_read(struct device *dev, enum hwmon_sensor_types type,
 			return ret;
 		*val = (long)ret * 1000;
 		return 0;
-	case hwmon_fan:
-		if (attr != hwmon_fan_input)
-			return -EOPNOTSUPP;
-		ret = i2c_smbus_read_byte_data(client, NAS520_MCU_REG_TACH);
-		if (ret < 0)
-			return ret;
-		*val = ret;
-		return 0;
 	default:
 		return -EOPNOTSUPP;
 	}
@@ -74,12 +70,6 @@ static int nas520_read_string(struct device *dev,
 	case hwmon_temp:
 		if (attr == hwmon_temp_label) {
 			*str = "Board (MCU)";
-			return 0;
-		}
-		break;
-	case hwmon_fan:
-		if (attr == hwmon_fan_label) {
-			*str = "Fan tach raw (MCU 0x08)";
 			return 0;
 		}
 		break;
@@ -97,13 +87,45 @@ static const struct hwmon_ops nas520_hwmon_ops = {
 
 static const struct hwmon_channel_info * const nas520_hwmon_info[] = {
 	HWMON_CHANNEL_INFO(temp, HWMON_T_INPUT | HWMON_T_LABEL),
-	HWMON_CHANNEL_INFO(fan, HWMON_F_INPUT | HWMON_F_LABEL),
 	NULL
 };
 
 static const struct hwmon_chip_info nas520_chip_info = {
 	.ops = &nas520_hwmon_ops,
 	.info = nas520_hwmon_info,
+};
+
+/*
+ * Raw fan tachometer byte (MCU register 0x08), read-only custom attribute.
+ * Deliberately not a standard hwmon fan channel: hwmon fan values are RPM
+ * and the RPM conversion for this MCU register is not documented.
+ */
+static ssize_t fan1_raw_show(struct device *dev,
+			     struct device_attribute *attr, char *buf)
+{
+	struct i2c_client *client = dev_get_drvdata(dev);
+	int ret;
+
+	ret = i2c_smbus_read_byte_data(client, NAS520_MCU_REG_TACH);
+	if (ret < 0)
+		return ret;
+
+	return sysfs_emit(buf, "%d\n", ret);
+}
+static DEVICE_ATTR_RO(fan1_raw);
+
+static struct attribute *nas520_fan_attrs[] = {
+	&dev_attr_fan1_raw.attr,
+	NULL
+};
+
+static const struct attribute_group nas520_fan_group = {
+	.attrs = nas520_fan_attrs,
+};
+
+static const struct attribute_group *nas520_fan_groups[] = {
+	&nas520_fan_group,
+	NULL
 };
 
 static int nas520_probe(struct i2c_client *client)
@@ -114,7 +136,7 @@ static int nas520_probe(struct i2c_client *client)
 							 "nas520_mcu",
 							 client,
 							 &nas520_chip_info,
-							 NULL);
+							 nas520_fan_groups);
 	if (IS_ERR(hwmon_dev))
 		return PTR_ERR(hwmon_dev);
 

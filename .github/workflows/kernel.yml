@@ -22,10 +22,10 @@ jobs:
     timeout-minutes: 120
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Cache kernel source tarball
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: .cache
           key: linux-6.12.118
@@ -55,12 +55,22 @@ jobs:
               ./kernel/qemu/run-tests.sh
             '
 
-      - name: Upload artifact
-        uses: actions/upload-artifact@v4
+      - name: Upload release assets artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: kernel-assets
           path: dist/*
           if-no-files-found: error
+          retention-days: 14
+
+      # Diagnostic only: the QEMU log is never published as a release asset.
+      - name: Upload QEMU test log artifact
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: qemu-log
+          path: qemu-test.log
+          if-no-files-found: ignore
           retention-days: 14
 
   release:
@@ -73,7 +83,7 @@ jobs:
       attestations: write
     steps:
       - name: Download build artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: kernel-assets
           path: dist
@@ -85,22 +95,22 @@ jobs:
         run: |
           set -euo pipefail
           tag="${GITHUB_REF_NAME}"
-          prerelease=0
           case "$tag" in
-            *-trixie) prerelease=1 ;;
+            *-rc*) prerelease=1 ;;
+            *) prerelease=0 ;;
           esac
+          # Published releases are immutable: never overwrite or re-upload assets.
           if gh release view "$tag" >/dev/null 2>&1; then
-            gh release upload "$tag" dist/* --clobber
-            if [[ "$prerelease" -eq 1 ]]; then
-              gh release edit "$tag" --prerelease
-            fi
-          elif [[ "$prerelease" -eq 1 ]]; then
+            echo "ERROR: a release for tag '${tag}' already exists; refusing to modify it." >&2
+            exit 1
+          fi
+          if [[ "$prerelease" -eq 1 ]]; then
             gh release create "$tag" dist/* --title "$tag" --generate-notes --prerelease
           else
             gh release create "$tag" dist/* --title "$tag" --generate-notes
           fi
 
       - name: Attest build provenance
-        uses: actions/attest-build-provenance@v2
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2
         with:
           subject-path: dist/*
