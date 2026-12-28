@@ -1,0 +1,6 @@
+firmware/pfe-c2000/*.elf binary
+kernel/patches/*.patch text eol=lf
+kernel/qemu/** text eol=lf
+kernel/scripts/** text eol=lf
+kernel/config/* text eol=lf
+.github/workflows/** text eol=lf

@@ -230,6 +230,28 @@ Notes:
 | Backups | NAND UBI volumes `backup`/`rescue`, daily `nand-backup.timer`; zram 256 MiB swap |
 | Logs | persistent on the SD root: journald (`Storage=persistent`, capped) + rsyslog files; NAND keeps only rescue/backup/config/uImage |
 
+## Kernel sources, CI and QEMU tests
+
+Kernel build material is in `kernel/` (see `kernel/README.md`): the 6.12.118
+Comcerto/NAS520 patch set, production config, external `ovpn-dco` and
+`nas520_mcu_hwmon` modules, build/package scripts and QEMU `virt` smoke tests.
+The Linux 6.12.118 tarball is downloaded from kernel.org by CI and verified by
+SHA-256.
+
+GitHub Actions (`.github/workflows/kernel.yml`) builds the kernel and modules
+in a pinned Debian trixie container, runs config/DTS/module/package/firmware
+checks and the QEMU regression tests (boot, userspace, crypto, production
+module loading), and uploads artifacts. Pushing a tag matching `kernel-*`
+(except the historical stable `kernel-6.12.118`) automatically publishes the
+kernel assets (`uImage`, modules, config, System.map, checksums) and the
+separate `firmware-pfe-c2000.tar.xz` asset to the GitHub Release.
+
+`firmware/pfe-c2000/` contains the Comcerto PFE microcode extracted from the
+stock Zyxel rootfs. These files are **proprietary and not covered by GPL-2.0**;
+see `firmware/pfe-c2000/README.md`, `NOTICE`, and the root `COPYING` (GPL-2.0
+for kernel code and scripts). The kernel build and QEMU tests do not require
+the firmware blobs.
+
 ## Repository layout
 
 | File | Purpose |
@@ -240,10 +262,16 @@ Notes:
 | `SHA256SUMS.trixie`, `MD5SUMS.trixie` | checksums of the trixie release assets |
 | `DISASSEMBLY.md` | case disassembly and UART console access |
 | `images/` | Cockpit UI screenshots |
+| `kernel/` | kernel patch/config, external modules, build scripts and QEMU tests |
+| `firmware/pfe-c2000/` | proprietary PFE firmware blobs (non-GPL, see `NOTICE`) |
+| `COPYING`, `NOTICE` | project license and third-party/proprietary firmware notices |
+| `.github/workflows/kernel.yml` | CI build, QEMU regression tests and automatic release assets |
 
 ## Credits and licensing
 
 The original community image and notes are the work of **Baxi**
 (<https://mega.nz/folder/zwIUiaAZ#dWQR1B-A20QjlfZXmADpuQ>); this repository adds
 the verified Debian 13 setup, custom kernel/modules, documentation and release
-tooling. The documentation is provided as-is, without warranty.
+tooling. The documentation is provided as-is, without warranty. Kernel code and
+build scripts are GPL-2.0 (`COPYING`); proprietary PFE firmware is separate
+and covered by `firmware/pfe-c2000/README.md` and `NOTICE`.
