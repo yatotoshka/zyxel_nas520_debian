@@ -12,18 +12,17 @@ bootloader.
 
 ## Release
 
-The `kernel-6.12.118-trixie` pre-release contains:
+The `kernel-6.12.118-trixie` release contains:
 
 | Asset | Size | Purpose |
 |---|---:|---|
-| `nas520_6.12-trixie.img.zst` | 510 085 746 B | 8 GiB ext4 SD image (Debian 13.8 trixie, NetworkManager, wireguard-tools, kernel #19 modules with USB serial, Cockpit 375, PCP metrics, hwmon, sensor plugin, Transmission, persistent logs, backups); resize with `resize2fs` to fill the card |
-| `uImage-6.12.118-nas520-full` | 3 280 153 B | kernel 6.12.118 #19 for NAND `kernel2` |
-| `SHA256SUMS.trixie`, `MD5SUMS.trixie` | — | checksums |
+| `nas520_6.12-trixie.img.zst` | 510 085 746 B | Compact 8 GiB ext4 SD image (Debian 13.8 trixie, kernel #19 modules); resize with `resize2fs` to fill the card |
+| `uImage-6.12.118-nas520-full` | 3 280 153 B | Kernel 6.12.118 #19 for NAND `kernel2` |
+| `SHA256SUMS.trixie`, `MD5SUMS.trixie` | — | Checksums |
 
-Kernel 6.12.118 #19 and the trixie userspace were hardware-verified on the
-NAS520. The freshly written SD image is published as a pre-release until its
-first boot from a new card is verified on hardware. The older stable
-`kernel-6.12.118` (#9) release remains available on GitHub Releases.
+Kernel 6.12.118 #19 and the trixie userspace are hardware-verified on the
+NAS520. This is the current release; the older `kernel-6.12.118` (#9) release
+remains available on GitHub Releases.
 
 ## Why this image
 
