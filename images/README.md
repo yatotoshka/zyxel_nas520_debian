@@ -1,9 +1,23 @@
-# images/
+# Images
 
-Cockpit UI screenshots used by [`SOLUTION.md`](../SOLUTION.md) and
-[`README.md`](../README.md):
+## Cockpit screenshots (legacy trixie image)
 
-| File | Content |
+| File | Description |
 |---|---|
-| `cockpit_ui_nas520_main.png` | Cockpit 337 Overview on Debian 13.8 (trixie), kernel 6.12.118 #17 |
-| `cockpit_ui_nas520_sensors.png` | **NAS520 Sensors** page: MCU board/CPU temperature, fan PWM, estimated RPM, raw tach, load/uptime |
+| `cockpit_ui_nas520_main.png` | Cockpit overview page of the NAS520 |
+| `cockpit_ui_nas520_sensors.png` | NAS520 Sensors page (temperature, fan PWM, raw tach) |
+
+## Disassembly and recovery photos
+
+Directory [`disassembly/`](disassembly/) contains real NAS520 hardware photos
+and clearly marked `PHOTO PENDING` SVG placeholders for stages that are still
+to be photographed. All JPEG photos have EXIF/GPS metadata stripped and the
+PCB barcode/serial label is redacted.
+
+| File | Description |
+|---|---|
+| `04-chassis-top.jpg`, `04-chassis-bottom.jpg` | Metal chassis with main board installed (outer plastic shell removed) |
+| `05-main-pcb-front.jpg` | Main PCB front side (serial label redacted) |
+| `06-main-pcb-back.jpg` | Main PCB back side |
+| `08-uart-adapter-wiring.jpg` | Current reference wiring with a 3.3 V USB-UART adapter |
+| `*.svg` | Placeholders for missing disassembly/UART stages (see `DISASSEMBLY.md` photo checklist) |

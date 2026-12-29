@@ -1,8 +1,9 @@
-# Zyxel NAS520 — Debian 13 (trixie), kernel 6.12.118 #19
+# Zyxel NAS520 — Debian 13 (trixie), kernel 6.12.118 #19 (legacy release)
 
-Current release for the Zyxel NAS520 (Comcerto C2000). Debian 13 runs from a
+Legacy release for the Zyxel NAS520 (Comcerto C2000). Debian 13 runs from a
 microSD card; Linux **6.12.118 #19** boots from NAND `kernel2` via the stock
-barebox bootloader.
+barebox bootloader. For new installations use the maintained upstream projects
+listed in [README.md](README.md).
 
 ## Assets
 
@@ -55,8 +56,10 @@ SHA-256 of `uImage-6.12.118-nas520-full`:
 
 ## Kernel and firmware sources
 
-Kernel patches, config, build scripts and CI live in the separate GPL-2.0
-repository [comcerto-c2000-linux](https://github.com/yatotoshka/comcerto-c2000-linux);
-the proprietary PFE firmware blobs live in the separate non-GPL repository
-[comcerto-c2000-firmware](https://github.com/yatotoshka/comcerto-c2000-firmware).
-Licensing details are collected in [NOTICE](NOTICE).
+This is a **legacy release**. For new installations use the maintained
+upstream projects: kernel [`petoknm/linux`](https://github.com/petoknm/linux)
+and Debian image builder
+[`petoknm/debian-nas-build`](https://github.com/petoknm/debian-nas-build).
+The proprietary PFE firmware blobs are extracted from the stock Zyxel
+firmware and are not included in this repository's current tree; see
+[NOTICE](NOTICE) for provenance and licensing.

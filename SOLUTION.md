@@ -1,9 +1,11 @@
-# Zyxel NAS520 — final deployed setup (Debian 13 trixie)
+# Zyxel NAS520 — legacy deployed setup (Debian 13 trixie)
 
-This document describes the final, hardware-tested configuration of our
-Zyxel NAS520. It is a complete working setup: Debian 13 runs from microSD,
-the custom kernel boots from NAND, Cockpit provides the web UI, and the board
-MCU is exposed through a standard hwmon driver.
+This document describes the hardware-tested configuration of our legacy
+Debian 13 NAS520 image. It is kept as a reference for the published
+`kernel-6.12.118-trixie` release: Debian 13 runs from microSD, the 6.12
+kernel boots from NAND, Cockpit provides the web UI, and the board MCU is
+exposed through a standard hwmon driver. For new installations see
+[README.md](README.md) and the maintained upstream projects it links to.
 
 The matching release artifact (compact 8 GiB SD image + kernel #19) is
 published in the [`kernel-6.12.118-trixie`](https://github.com/yatotoshka/zyxel_nas520_debian/releases/tag/kernel-6.12.118-trixie)
