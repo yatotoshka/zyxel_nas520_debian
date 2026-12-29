@@ -149,7 +149,7 @@ read directly from `fan1_raw`.
 
 The module and userspace helper/Cockpit page are now maintained in the
 separate GPL-2.0 repository
-[`yatotoshka/nas520-sensors`](https://github.com/yatotoshka/nas520-sensors).
+[`yatotoshka/nas520-sensors`](https://github.com/yatotoshka/zyxel-nas5xx-sensors).
 The legacy image installs the module in
 `/lib/modules/6.12.118/extra/nas520_mcu_hwmon.ko` and loads it via
 `/etc/modules-load.d/nas520-mcu-hwmon.conf` (with

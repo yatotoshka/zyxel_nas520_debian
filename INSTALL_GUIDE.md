@@ -55,7 +55,7 @@ factory files from the stock Zyxel firmware; these proprietary blobs are not
 redistributed in this guide repository. For checksums, manual extraction and
 verification see [`FIRMWARE.md`](FIRMWARE.md). The sensors module/helper and
 Cockpit page are maintained in the separate
-[`nas520-sensors`](https://github.com/yatotoshka/nas520-sensors) repository and
+[`zyxel-nas5xx-sensors`](https://github.com/yatotoshka/zyxel-nas5xx-sensors) repository and
 are built against the external kernel.
 
 Record the NAS model, image release, and before/after `next_bootfrom` value

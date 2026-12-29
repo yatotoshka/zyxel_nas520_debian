@@ -20,9 +20,9 @@ upstream projects.
   ready-made releases and USB-pivot installation.
 - **Alpine alternative:** [`petoknm/alpine-nas-build`](https://github.com/petoknm/alpine-nas-build)
   — Alpine Linux image builder using Linux 7.3.x.
-- **Sensors and Cockpit:** [`nas520-sensors`](https://github.com/yatotoshka/nas520-sensors)
-  — GPL-2.0 hwmon module (`nas520_mcu_hwmon`), JSON helper and Cockpit sensor
-  page for the NAS520 board MCU; builds against the external kernel.
+- **Sensors and Cockpit:** [`zyxel-nas5xx-sensors`](https://github.com/yatotoshka/zyxel-nas5xx-sensors)
+  — GPL-2.0 hwmon module (`nas5xx_mcu_hwmon`), JSON helper and Cockpit sensor
+  page for NAS520/NAS540/NAS542 board MCUs; builds against the external kernel.
 - **Blob-less PFE research:** [`Bonstra/pfe_tools`](https://github.com/Bonstra/pfe_tools)
   and [`Bonstra/c2000doc`](https://github.com/Bonstra/c2000doc) — unofficial
   Comcerto 2000 documentation and reverse-engineering tools. Blob-less PFE is

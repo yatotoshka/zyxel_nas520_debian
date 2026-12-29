@@ -65,6 +65,6 @@ The recommended installation path uses the maintained upstream projects:
    flow (or copied from the stock rootfs as above) and installed to
    `/lib/firmware/`.
 4. Sensors: the separate
-   [`nas520-sensors`](https://github.com/yatotoshka/nas520-sensors)
+   [`zyxel-nas5xx-sensors`](https://github.com/yatotoshka/zyxel-nas5xx-sensors)
    repository contains the hwmon module, helper and Cockpit page for the
    NAS520 MCU; build its module against the external kernel tree.
