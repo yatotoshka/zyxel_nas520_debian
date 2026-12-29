@@ -147,9 +147,15 @@ register to RPM is not documented, so publishing the byte as RPM would be
 misleading. As a result `sensors` shows only the temperature; the raw byte is
 read directly from `fan1_raw`.
 
-The module is installed in `/lib/modules/6.12.118/extra/nas520_mcu_hwmon.ko`
-and loaded automatically via `/etc/modules-load.d/nas520-mcu-hwmon.conf`
-(with `MODULE_SOFTDEP("pre: i2c_ls1024a")`). `sensors` output:
+The module and userspace helper/Cockpit page are now maintained in the
+separate GPL-2.0 repository
+[`yatotoshka/nas520-sensors`](https://github.com/yatotoshka/nas520-sensors).
+The legacy image installs the module in
+`/lib/modules/6.12.118/extra/nas520_mcu_hwmon.ko` and loads it via
+`/etc/modules-load.d/nas520-mcu-hwmon.conf` (with
+`MODULE_SOFTDEP("pre: i2c_ls1024a")`). The updated module exposes the raw
+tachometer byte as `fan1_raw`; the helper supports both `fan1_raw` and the
+legacy `fan1_input`. `sensors` output:
 
 ```text
 nas520_mcu-i2c-0-0a

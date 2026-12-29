@@ -17,6 +17,8 @@ Current maintained upstream projects
 - [`Bonstra/pfe_tools`](https://github.com/Bonstra/pfe_tools) and
   [`Bonstra/c2000doc`](https://github.com/Bonstra/c2000doc) — PFE
   reverse-engineering tools and unofficial Comcerto 2000 documentation.
+- [`yatotoshka/nas520-sensors`](https://github.com/yatotoshka/nas520-sensors) —
+  GPL-2.0 NAS520 MCU hwmon module, userspace helper and Cockpit sensor page.
 
 Historical kernel provenance (legacy releases)
 ----------------------------------------------

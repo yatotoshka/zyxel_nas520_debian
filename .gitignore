@@ -10,6 +10,3 @@ uImage
 # Python bytecode
 __pycache__/
 *.pyc
-
-# Local build output (may be root-owned from container builds)
-dist/

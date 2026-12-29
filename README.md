@@ -20,11 +20,18 @@ upstream projects.
   ready-made releases and USB-pivot installation.
 - **Alpine alternative:** [`petoknm/alpine-nas-build`](https://github.com/petoknm/alpine-nas-build)
   — Alpine Linux image builder using Linux 7.3.x.
+- **Sensors and Cockpit:** [`nas520-sensors`](https://github.com/yatotoshka/nas520-sensors)
+  — GPL-2.0 hwmon module (`nas520_mcu_hwmon`), JSON helper and Cockpit sensor
+  page for the NAS520 board MCU; builds against the external kernel.
 - **Blob-less PFE research:** [`Bonstra/pfe_tools`](https://github.com/Bonstra/pfe_tools)
   and [`Bonstra/c2000doc`](https://github.com/Bonstra/c2000doc) — unofficial
   Comcerto 2000 documentation and reverse-engineering tools. Blob-less PFE is
   still work in progress; the stock proprietary PFE microcode is still needed
   for normal networking.
+- **Firmware:** the PFE microcode is extracted from the stock Zyxel firmware
+  by the upstream build flow; see [`FIRMWARE.md`](FIRMWARE.md) for hashes,
+  installation and verification.
+
 - **Our documentation and legacy image:** NAS520 Sensors/Cockpit notes in
   [`SOLUTION.md`](SOLUTION.md) and the legacy trixie image notes in
   [`RELEASE_TRIXIE.md`](RELEASE_TRIXIE.md).
@@ -36,6 +43,7 @@ upstream projects.
 | [`INSTALL_GUIDE.md`](INSTALL_GUIDE.md) | Installing or migrating to Debian: primary USB-pivot path (no disassembly) and manual UART/barebox recovery path |
 | [`DISASSEMBLY.md`](DISASSEMBLY.md) | Case disassembly, board photos, UART wiring and console access |
 | [`STOCK_BACKUP.md`](STOCK_BACKUP.md) | Optional SPI/NAND backup before modifying the NAS |
+| [`FIRMWARE.md`](FIRMWARE.md) | Proprietary PFE firmware provenance, checksums, installation and integration with the external kernel/build |
 | [`SOLUTION.md`](SOLUTION.md) | Legacy reference configuration for our Debian 13 trixie + kernel 6.12.118 #19 + Cockpit/PCP/NAS520 Sensors image |
 | [`RELEASE_TRIXIE.md`](RELEASE_TRIXIE.md) | Legacy `kernel-6.12.118-trixie` release assets and checksums |
 | [`NOTICE`](NOTICE) | Licensing, attribution and proprietary firmware provenance |

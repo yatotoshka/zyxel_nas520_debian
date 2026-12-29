@@ -50,6 +50,14 @@ native Debian. UART and case disassembly are not needed for this path.
    upstream README for first-boot credentials, OMV setup, network discovery,
    storage/RAID import and USB root expansion.
 
+The upstream image builder extracts the vendor PFE firmware and other needed
+factory files from the stock Zyxel firmware; these proprietary blobs are not
+redistributed in this guide repository. For checksums, manual extraction and
+verification see [`FIRMWARE.md`](FIRMWARE.md). The sensors module/helper and
+Cockpit page are maintained in the separate
+[`nas520-sensors`](https://github.com/yatotoshka/nas520-sensors) repository and
+are built against the external kernel.
+
 Record the NAS model, image release, and before/after `next_bootfrom` value
 from the boot log for recovery. Do not cut power during the first boot or
 NAND flash.
@@ -72,8 +80,11 @@ non-booting NAS, or you deliberately want manual control of the NAND slots.
 2. Power on the NAS and stop barebox at the `Barebox-C2K >/` prompt.
 3. If possible, make a stock backup first — see [`STOCK_BACKUP.md`](STOCK_BACKUP.md).
 4. Serve the kernel image (`uImage` from your Debian image release or from
-   [`petoknm/linux`](https://github.com/petoknm/linux)) over TFTP. In barebox,
-   configure the network and write only the inactive kernel slot, for example:
+   [`petoknm/linux`](https://github.com/petoknm/linux)) over TFTP. If you use
+   the PFE Ethernet driver, make sure the four proprietary microcode blobs are
+   present in `/lib/firmware/` (see [`FIRMWARE.md`](FIRMWARE.md) and
+   `scripts/check-pfe-firmware.sh`). In barebox, configure the network and
+   write only the inactive kernel slot, for example:
 
    ```text
    Barebox-C2K >/ ethact eth0
