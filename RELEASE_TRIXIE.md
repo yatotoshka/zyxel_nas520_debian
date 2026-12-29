@@ -52,3 +52,11 @@ SHA-256 of `nas520_6.12-trixie.img.zst`:
 
 SHA-256 of `uImage-6.12.118-nas520-full`:
 `e79a9fb310d05f09f8c13bf5e88039fb06151e70ffbb27d5f699f57579485cc0`
+
+## Kernel and firmware sources
+
+Kernel patches, config, build scripts and CI live in the separate GPL-2.0
+repository [comcerto-c2000-linux](https://github.com/yatotoshka/comcerto-c2000-linux);
+the proprietary PFE firmware blobs live in the separate non-GPL repository
+[comcerto-c2000-firmware](https://github.com/yatotoshka/comcerto-c2000-firmware).
+Licensing details are collected in [NOTICE](NOTICE).

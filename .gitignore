@@ -11,10 +11,5 @@ uImage
 __pycache__/
 *.pyc
 
-# Kernel build workspace and release artifacts
-.build/
-.cache/
+# Local build output (may be root-owned from container builds)
 dist/
-
-# QEMU test log (diagnostic, not a release asset)
-/qemu-test.log

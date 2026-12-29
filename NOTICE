@@ -1,15 +1,21 @@
 Third-party and licensing notices
 =================================
 
-This repository contains GPL-2.0 kernel build material, CI tooling, and a
-small set of non-GPL firmware blobs. The two categories are kept separate.
+This repository contains Debian images, release assets and documentation for
+the Zyxel NAS520. Kernel build material and PFE firmware blobs are kept in
+separate repositories; their licensing and provenance notices are collected
+here.
 
-GPL-2.0 component
------------------
+Kernel build material (GPL-2.0)
+-------------------------------
 
-Kernel patches, kernel configuration, build scripts, CI workflows, and
-kernel modules in `kernel/` are distributed under the GNU General Public
-License, version 2 (see `COPYING`).
+Kernel patches, kernel configuration, build scripts, CI workflows, and kernel
+modules for the NAS520 6.12 kernel live in the separate GPL-2.0 repository
+
+    https://github.com/yatotoshka/comcerto-c2000-linux
+
+and are distributed under the GNU General Public License, version 2 (see the
+`COPYING` file in that repository).
 
 The kernel patch is based on the upstream Linux 6.12 kernel (GPL-2.0) and
 incorporates work from:
@@ -23,13 +29,13 @@ incorporates work from:
   * ZyxelUntrash (P4R4D16M4) — reverse-engineered Comcerto NAS5xx support
     and PFE patches (https://github.com/P4R4D16M4/ZyxelUntrash, kernel
     files carry their own GPL-2.0 headers).
-  * OpenVPN ovpn-dco — kernel Data Channel Offload module, pinned in
-    `kernel/external/ovpn-dco/` (GPL-2.0).
+  * OpenVPN ovpn-dco — kernel Data Channel Offload module, vendored in the
+    kernel repository (GPL-2.0).
   * nas520_mcu_hwmon — Zyxel NAS520 MCU hwmon module (GPL-2.0).
 
 All original copyright and license notices in individual files are retained.
-The `kernel/patches/6.12.118-license-headers.patch` additionally adds SPDX
-license identifiers to three upstream headers that lacked them
+The license-headers patch in that repository additionally adds SPDX license
+identifiers to three upstream headers that lacked them
 (`drivers/pfe/c2000/config.h`, `drivers/pfe_ctrl/version.h`,
 `drivers/phy/freescale/phy-ls1024a-serdes.h`); each identifier matches the
 license of the containing driver/subsystem, and no original notices are
@@ -38,11 +44,15 @@ modified.
 Non-GPL firmware
 ----------------
 
-`firmware/pfe-c2000/` contains proprietary Comcerto C2000 PFE microcode
-extracted from the stock Zyxel NAS520 firmware rootfs (`/lib/firmware/`).
-These files are NOT covered by GPL-2.0 and are not relicensed by this
-project; all rights remain with their respective owners (Zyxel / Freescale /
-Mindspeed). They are included only for interoperability with genuine Zyxel
-NAS520 hardware. See `firmware/pfe-c2000/README.md` and
-`firmware/pfe-c2000/SHA256SUMS` for provenance and checksums. Remove those
-files if redistribution is not permitted in your jurisdiction.
+The proprietary Comcerto C2000 PFE microcode extracted from the stock Zyxel
+NAS520 firmware rootfs (`/lib/firmware/`) lives in the separate non-GPL
+repository
+
+    https://github.com/yatotoshka/comcerto-c2000-firmware
+
+These files are NOT covered by GPL-2.0 and are not relicensed by this project;
+all rights remain with their respective owners (Zyxel / Freescale / Mindspeed).
+They are provided only for interoperability with genuine Zyxel NAS520
+hardware; the firmware repository contains their provenance notes and SHA-256
+checksums. Do not redistribute them if that is not permitted in your
+jurisdiction.
