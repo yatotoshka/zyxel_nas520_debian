@@ -1,11 +1,12 @@
 # Images
 
-## Cockpit screenshots (legacy trixie image)
+## Cockpit screenshots
 
 | File | Description |
 |---|---|
-| `cockpit_ui_nas520_main.png` | Cockpit overview page of the NAS520 |
-| `cockpit_ui_nas520_sensors.png` | NAS520 Sensors page (temperature, fan PWM, raw tach) |
+| `cockpit_ui_nas520_main.png` | Cockpit overview page of the NAS520 (legacy trixie image) |
+| `cockpit_ui_nas520_sensors.png` | NAS520 Sensors page, Russian UI, legacy image |
+| `cockpit_ui_nas5xx_sensors.png` | NAS5xx Sensors page, English UI (current screenshot on the main README page; temperature, fan PWM, raw tach, load/uptime) |
 
 ## Disassembly and recovery photos
 

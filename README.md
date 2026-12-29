@@ -9,6 +9,15 @@ upstream projects.
 > archive of previously published NAS520 images. Kernel development is
 > maintained in the upstream projects below.
 
+## Screenshot
+
+![NAS520/NAS5xx Sensors Cockpit page](images/cockpit_ui_nas5xx_sensors.png)
+
+The **NAS5xx Sensors** Cockpit page (maintained in
+[`zyxel-nas5xx-sensors`](https://github.com/yatotoshka/zyxel-nas5xx-sensors))
+shows board/CPU temperature and raw MCU tach from the MCU, fan PWM duty and
+PWM-based RPM estimate, plus load average and uptime.
+
 ## Current recommended stack
 
 - **Kernel:** [`petoknm/linux`](https://github.com/petoknm/linux) — branches
